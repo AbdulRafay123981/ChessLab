@@ -209,7 +209,7 @@ MainWindow::MainWindow(QWidget* parent)
 
     auto* boardColumn = new QVBoxLayout;
     boardColumn->setSpacing(8);
-    content->addLayout(boardColumn, 6);
+    content->addLayout(boardColumn, 11);
 
     auto* boardTop = new QHBoxLayout;
     auto* boardLabel = new QLabel(QStringLiteral("BOARD"), central);
@@ -258,30 +258,31 @@ MainWindow::MainWindow(QWidget* parent)
     boardColumn->addWidget(boardFooter);
 
     auto* rightColumn = new QVBoxLayout;
-    rightColumn->setSpacing(7);
-    content->addLayout(rightColumn, 4);
+    rightColumn->setSpacing(11);
+    content->addLayout(rightColumn, 9);
 
     auto* setupGroup = new QGroupBox(QStringLiteral("Match setup"), central);
     auto* setupLayout = new QVBoxLayout(setupGroup);
-    setupLayout->setSpacing(8);
+    setupLayout->setSpacing(10);
 
-    auto addEngineRow = [setupLayout, central](const QString& labelText,
+    auto addEngineRow = [setupLayout, setupGroup](const QString& labelText,
                                                 QLineEdit*& field,
                                                 QPushButton*& browse,
                                                 auto callback) {
-        auto* label = new QLabel(labelText, central);
+        auto* label = new QLabel(labelText, setupGroup);
         label->setStyleSheet(QStringLiteral("color:#aeb8c6; font-size:9pt;"));
-        field = new QLineEdit(central);
+        field = new QLineEdit(setupGroup);
+        field->setMinimumHeight(40);
         field->setPlaceholderText(QStringLiteral("Choose UCI engine executable…"));
-        browse = new QPushButton(QStringLiteral("Browse"), central);
-        browse->setMinimumWidth(82);
+        browse = new QPushButton(QStringLiteral("Browse"), setupGroup);
+        browse->setMinimumSize(90, 40);
         auto* row = new QHBoxLayout;
         row->setSpacing(7);
         row->addWidget(field, 1);
         row->addWidget(browse);
         setupLayout->addWidget(label);
         setupLayout->addLayout(row);
-        QObject::connect(browse, &QPushButton::clicked, central, callback);
+        QObject::connect(browse, &QPushButton::clicked, this, callback);
     };
 
     QPushButton* whiteBrowse = nullptr;
@@ -305,17 +306,21 @@ MainWindow::MainWindow(QWidget* parent)
         QStringLiteral("Rapid   ·  15+10")
     });
     timeControlBox_->setCurrentIndex(3);
+    timeControlBox_->setMinimumHeight(40);
     setupLayout->addWidget(timeControlBox_);
 
     auto* actions = new QHBoxLayout;
     startButton_ = new QPushButton(QStringLiteral("Start match"), setupGroup);
     startButton_->setObjectName(QStringLiteral("startButton"));
+    startButton_->setMinimumHeight(42);
     stopButton_ = new QPushButton(QStringLiteral("Stop"), setupGroup);
     stopButton_->setObjectName(QStringLiteral("stopButton"));
+    stopButton_->setMinimumSize(88, 42);
     stopButton_->setEnabled(false);
     actions->addWidget(startButton_, 1);
     actions->addWidget(stopButton_);
     setupLayout->addLayout(actions);
+    setupGroup->setMinimumHeight(260);
     rightColumn->addWidget(setupGroup);
 
     auto* clocksGroup = new QGroupBox(QStringLiteral("Match clocks"), central);
@@ -342,6 +347,7 @@ MainWindow::MainWindow(QWidget* parent)
     };
     makeClockRow(QStringLiteral("WHITE"), whiteClockLabel_, QStringLiteral("#e9e5da"));
     makeClockRow(QStringLiteral("BLACK"), blackClockLabel_, QStringLiteral("#8995a4"));
+    clocksGroup->setMinimumHeight(128);
     rightColumn->addWidget(clocksGroup);
 
     auto* enginesGroup = new QGroupBox(QStringLiteral("Engine telemetry"), central);
@@ -365,13 +371,18 @@ MainWindow::MainWindow(QWidget* parent)
     enginesLayout->addWidget(separator);
     enginesLayout->addWidget(blackEngineTitle);
     enginesLayout->addWidget(blackInfoLabel_);
+    whiteInfoLabel_->setMinimumHeight(48);
+    blackInfoLabel_->setMinimumHeight(48);
+    enginesGroup->setMinimumHeight(174);
     rightColumn->addWidget(enginesGroup);
 
     auto* movesGroup = new QGroupBox(QStringLiteral("Move list  ·  UCI"), central);
     auto* movesLayout = new QVBoxLayout(movesGroup);
     moveList_ = new QListWidget(movesGroup);
     moveList_->setAlternatingRowColors(true);
+    moveList_->setMinimumHeight(120);
     movesLayout->addWidget(moveList_);
+    movesGroup->setMinimumHeight(165);
     rightColumn->addWidget(movesGroup, 1);
 
     statusLabel_ = new QLabel(QStringLiteral("Select an engine for each side, then start a match."), central);
