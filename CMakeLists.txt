@@ -91,14 +91,12 @@ if(MSVC)
     target_compile_options(chesslab_uci PRIVATE /W4 /permissive-)
     target_compile_options(chesslab_match_controller PRIVATE /W4 /permissive-)
     target_compile_options(chesslab PRIVATE /W4 /permissive-)
-    target_compile_options(chesslab_uci_smoke PRIVATE /W4 /permissive-)
 else()
     target_compile_options(chesslab_chess PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(chesslab_match PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(chesslab_uci PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(chesslab_match_controller PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(chesslab PRIVATE -Wall -Wextra -Wpedantic)
-    target_compile_options(chesslab_uci_smoke PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 
@@ -111,6 +109,12 @@ target_link_libraries(chesslab_uci_smoke
         Qt6::Core
         chesslab_uci
 )
+
+if(MSVC)
+    target_compile_options(chesslab_uci_smoke PRIVATE /W4 /permissive-)
+else()
+    target_compile_options(chesslab_uci_smoke PRIVATE -Wall -Wextra -Wpedantic)
+endif()
 
 include(CTest)
 if(BUILD_TESTING)
