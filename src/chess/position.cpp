@@ -133,8 +133,10 @@ GameStatus Position::gameStatus() const noexcept
         return {GameOutcome::Draw, GameEndReason::InsufficientMaterial};
     }
 
+    // The library's count is the number of earlier matching positions;
+    // the current position is not included in that count.
     // FIDE automatic draws: fivefold repetition or the 75-move rule.
-    if (impl_->board.isRepetition(5)) {
+    if (impl_->board.isRepetition(4)) {
         return {GameOutcome::Draw, GameEndReason::FivefoldRepetition};
     }
     if (impl_->board.halfMoveClock() >= 150) {
@@ -146,7 +148,7 @@ GameStatus Position::gameStatus() const noexcept
         GameOutcome::Ongoing,
         GameEndReason::None,
         impl_->board.halfMoveClock() >= 100,
-        impl_->board.isRepetition(3)
+        impl_->board.isRepetition(2)
     };
 }
 
