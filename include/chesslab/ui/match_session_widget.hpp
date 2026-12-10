@@ -3,12 +3,13 @@
 #include "chesslab/match/engine_match_controller.hpp"
 
 #include <QWidget>
+
+class QTableWidget;
 #include <string>
 
 class QComboBox;
 class QLabel;
 class QLineEdit;
-class QListWidget;
 class QPushButton;
 class QTimer;
 class QFrame;
@@ -56,7 +57,7 @@ private:
     QFrame* blackPlayerStrip_ = nullptr;
     QLabel* whiteInfoLabel_ = nullptr;
     QLabel* blackInfoLabel_ = nullptr;
-    QListWidget* moveList_ = nullptr;
+    QTableWidget* moveTable_ = nullptr;
     ChessBoardWidget* boardWidget_ = nullptr;
     QTimer* displayTimer_ = nullptr;
     match::EngineMatchController* controller_ = nullptr;

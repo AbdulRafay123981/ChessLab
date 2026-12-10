@@ -28,13 +28,14 @@ MainWindow::MainWindow(QWidget* parent)
     tabs_->tabBar()->setExpanding(false);
     tabs_->setStyleSheet(QStringLiteral(R"(
         QTabWidget { background:#0f141b; }
-        QTabWidget::pane { border: 1px solid #2a3340; background: #0f141b; }
+        QTabWidget::pane { border:0; border-top:1px solid #303946; background:#0f141b; }
+        QTabBar { border-bottom:1px solid #303946; }
         QTabBar::tab {
-            background: #161d27; color: #9aa4b2;
-            border: 1px solid #303946; border-bottom: 0;
-            padding: 8px 16px; margin: 0 3px 0 0; border-radius:5px 5px 0 0;
+            background:#161d27; color:#9aa4b2;
+            border:1px solid #303946; border-bottom:0;
+            padding:8px 12px; margin:0 3px 0 0; min-height:24px;
         }
-        QTabBar::tab:selected { background: #1a212c; color: #e6eaf0; border-bottom:2px solid #3da35d; }
+        QTabBar::tab:selected { background:#1a212c; color:#e6eaf0; border-bottom:2px solid #3da35d; }
         QTabBar::tab:hover:!selected { background: #28313d; }
         QWidget#tabActions { background:#0d1117; }
         QWidget#tabActions QPushButton {
@@ -50,14 +51,15 @@ MainWindow::MainWindow(QWidget* parent)
     auto* layout = new QVBoxLayout(central);
     central->setObjectName(QStringLiteral("centralwidget"));
     central->setStyleSheet(QStringLiteral("background:#0f141b;"));
-    layout->setContentsMargins(8, 4, 8, 6);
+    layout->setContentsMargins(24, 8, 24, 16);
     layout->addWidget(tabs_);
     setCentralWidget(central);
 
     auto* actions = new QWidget(tabs_);
     actions->setObjectName(QStringLiteral("tabActions"));
     auto* actionLayout = new QHBoxLayout(actions);
-    actionLayout->setContentsMargins(6, 3, 6, 3);
+    actionLayout->setContentsMargins(0, 0, 0, 0);
+    actions->setFixedHeight(40);
     auto* newAnalysis = new QPushButton(QStringLiteral("+ Analysis"), actions);
     auto* newMatch = new QPushButton(QStringLiteral("+ Match"), actions);
     actionLayout->addWidget(newAnalysis);

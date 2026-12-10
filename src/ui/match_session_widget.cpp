@@ -9,7 +9,8 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
-#include <QListWidget>
+#include <QTableWidget>
+#include <QHeaderView>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPixmap>
@@ -59,7 +60,7 @@ protected:
         const int side = std::max(0, std::min(area.width(),
             area.height() - 2 * (stripHeight + stripGap)));
         const int totalHeight = side + 2 * stripHeight + 2 * stripGap;
-        const int x = (area.width() - side) / 2;
+        const int x = 0;
         const int y = (area.height() - totalHeight) / 2;
         if (topStrip_) topStrip_->setGeometry(x, y, side, stripHeight);
         surface_->setGeometry(x, y + stripHeight + stripGap, side, side);
@@ -117,8 +118,7 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
         QLineEdit,QComboBox,QListWidget { background:#0d1117; color:#e6edf3; border:1px solid #30363d;
                     border-radius:6px; padding:5px 8px; selection-background-color:#315b42; }
         QLineEdit:focus,QComboBox:focus { border:1px solid #6eaa7a; }
-        QComboBox::drop-down { subcontrol-origin:border; subcontrol-position:top right; width:22px; border-left:1px solid #30363d; }
-        QComboBox::down-arrow { width:0; height:0; border-left:4px solid transparent; border-right:4px solid transparent; border-top:5px solid #c9d1d9; }
+        QComboBox::drop-down { width:0; border:0; }
         QPushButton { background:#21262d; color:#e6edf3; border:1px solid #484f58;
                     border-radius:6px; padding:5px 10px; min-height:24px; font-weight:600; }
         QPushButton:hover { background:#30363d; }
@@ -127,9 +127,9 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
         QPushButton#startButton:hover { background:#2ea043; }
         QPushButton#stopButton { background:#3b1f24; border-color:#a33b46; color:#ffb4b4; }
         QPushButton#stopButton:hover { background:#57262d; }
-        QListWidget { padding:3px; background:transparent; border:0; }
-        QListWidget::item { min-height:25px; padding:3px 6px; }
-        QListWidget::item:alternate { background:#1b222c; }
+        QTableWidget { background:transparent; border:0; gridline-color:#30363d; }
+        QTableWidget::item { padding:4px 8px; }
+        QHeaderView::section { background:#141b24; color:#9aa4b2; border:0; border-bottom:1px solid #30363d; padding:6px 8px; }
         QScrollBar:vertical { background:transparent; width:8px; margin:2px 0; }
         QScrollBar::handle:vertical { background:#484f58; border-radius:4px; min-height:24px; }
         QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical { height:0; }
@@ -147,7 +147,7 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
 
     auto* boardColumn = new QWidget(splitter);
     auto* boardColumnLayout = new QVBoxLayout(boardColumn);
-    boardColumnLayout->setContentsMargins(0,2,8,2);
+    boardColumnLayout->setContentsMargins(0,2,16,2);
     boardColumnLayout->setSpacing(4);
     auto* boardHost = new BoardWorkspace(boardColumn);
     auto makePlayerStrip = [boardHost](const QString& side, QLabel*& nameLabel,
@@ -178,7 +178,7 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     boardColumnLayout->addWidget(boardHost,1);
 
     auto* sidebar=new QWidget(splitter);
-    sidebar->setMinimumWidth(420); sidebar->setMaximumWidth(560);
+    sidebar->setMinimumWidth(560); sidebar->setMaximumWidth(600);
     auto* sideLayout=new QVBoxLayout(sidebar);
     sideLayout->setContentsMargins(0,2,0,2); sideLayout->setSpacing(12);
 
@@ -219,13 +219,13 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
 
     auto* telemetry=new QGroupBox(QStringLiteral("Engine telemetry"),sidebar);
     auto* telemetryLayout=new QVBoxLayout(telemetry);
-    telemetryLayout->setContentsMargins(10,13,10,8); telemetryLayout->setSpacing(5);
+    telemetryLayout->setContentsMargins(10,10,10,8); telemetryLayout->setSpacing(3);
     auto addTelemetry=[telemetry,telemetryLayout](const QString& side,QLabel*& info) {
         auto* row=new QHBoxLayout;
         auto* label=new QLabel(side,telemetry); label->setFixedWidth(48);
         label->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:700;"));
         info=new QLabel(QStringLiteral("Waiting for match"),telemetry); info->setWordWrap(true);
-        info->setMinimumHeight(32); info->setStyleSheet(QStringLiteral("color:#c9d1d9;font-size:8pt;"));
+        info->setMinimumHeight(24); info->setStyleSheet(QStringLiteral("color:#c9d1d9;font-size:8pt;"));
         row->addWidget(label); row->addWidget(info,1); telemetryLayout->addLayout(row);
     };
     addTelemetry(QStringLiteral("WHITE"),whiteInfoLabel_);
@@ -236,13 +236,23 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
 
     auto* moves=new QGroupBox(QStringLiteral("Move list  ·  UCI"),sidebar);
     auto* movesLayout=new QVBoxLayout(moves); movesLayout->setContentsMargins(8,13,8,8);
-    moveList_=new QListWidget(moves); moveList_->setAlternatingRowColors(true);
-    moveList_->setMinimumHeight(150); movesLayout->addWidget(moveList_);
+    moveTable_=new QTableWidget(0,3,moves);
+    moveTable_->setHorizontalHeaderLabels({QStringLiteral("#"),QStringLiteral("White"),QStringLiteral("Black")});
+    moveTable_->verticalHeader()->setVisible(false);
+    moveTable_->horizontalHeader()->setStretchLastSection(true);
+    moveTable_->horizontalHeader()->setSectionResizeMode(0,QHeaderView::ResizeToContents);
+    moveTable_->horizontalHeader()->setSectionResizeMode(1,QHeaderView::Stretch);
+    moveTable_->horizontalHeader()->setSectionResizeMode(2,QHeaderView::Stretch);
+    moveTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    moveTable_->setSelectionMode(QAbstractItemView::NoSelection);
+    moveTable_->setAlternatingRowColors(true);
+    moveTable_->setMinimumHeight(150);
+    movesLayout->addWidget(moveTable_);
     sideLayout->addWidget(moves,1);
 
     splitter->addWidget(boardColumn); splitter->addWidget(sidebar);
     splitter->setStretchFactor(0,1); splitter->setStretchFactor(1,0);
-    splitter->setSizes({900,420});
+    splitter->setSizes({1200,600});
 
     statusLabel_=new QLabel(QStringLiteral("Choose an engine for each side, then start a match."),this);
     statusLabel_->setWordWrap(false); statusLabel_->setFixedHeight(32);
@@ -337,12 +347,13 @@ void MatchSessionWidget::startMatch()
                 const auto count = controller_->moves().size();
                 const auto moveNumber = (count + 1) / 2;
                 if ((count % 2) == 1) {
-                    moveList_->addItem(QStringLiteral("%1. %2").arg(moveNumber).arg(move));
-                } else if (moveList_->count() > 0) {
-                    auto* item = moveList_->item(moveList_->count() - 1);
-                    item->setText(item->text() + QStringLiteral("    %1").arg(move));
+                    moveTable_->insertRow(moveTable_->rowCount());
+                    moveTable_->setItem(moveTable_->rowCount()-1,0,new QTableWidgetItem(QString::number(moveNumber)));
+                    moveTable_->setItem(moveTable_->rowCount()-1,1,new QTableWidgetItem(move));
+                } else if (moveTable_->rowCount() > 0) {
+                    moveTable_->setItem(moveTable_->rowCount()-1,2,new QTableWidgetItem(move));
                 }
-                moveList_->scrollToBottom();
+                moveTable_->scrollToBottom();
             });
     connect(controller_, &match::EngineMatchController::engineInfoUpdated,
             this, &MatchSessionWidget::refreshEngineInfo);
@@ -351,7 +362,7 @@ void MatchSessionWidget::startMatch()
     connect(controller_, &match::EngineMatchController::errorOccurred,
             this, &MatchSessionWidget::handleError);
 
-    moveList_->clear();
+    moveTable_->setRowCount(0);
     whiteInfoLabel_->setText(QStringLiteral("Starting…"));
     blackInfoLabel_->setText(QStringLiteral("Starting…"));
     statusLabel_->setText(QStringLiteral("Launching both engines and waiting for UCI readiness…"));
