@@ -1,0 +1,91 @@
+#include "chesslab/ui/chess_board_widget.hpp"
+#include <QPainter>
+#include <QPaintEvent>
+#include <QSvgRenderer>
+#include <QHash>
+#include <QPixmap>
+#include <QSizePolicy>
+#include <algorithm>
+namespace chesslab::ui {
+namespace {
+QPixmap piecePixmap(QChar piece) {
+    QString key;
+    key += piece.isUpper() ? QLatin1Char('w') : QLatin1Char('b');
+    key += piece.toUpper();
+    static QHash<QString,QPixmap> cache;
+    const auto found=cache.constFind(key);
+    if(found!=cache.cend()) return found.value();
+    QSvgRenderer renderer(QStringLiteral(":/pieces/cburnett/%1.svg").arg(key));
+    if(!renderer.isValid()) return {};
+    QPixmap pixmap(256,256); pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap); painter.setRenderHint(QPainter::Antialiasing);
+    renderer.render(&painter,QRectF(8,8,240,240));
+    cache.insert(key,pixmap); return pixmap;
+}
+}
+ChessBoardWidget::ChessBoardWidget(QWidget* parent):QWidget(parent) {
+    setAttribute(Qt::WA_OpaquePaintEvent);
+    setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
+    setMinimumSize(0,0);
+    placement_=QStringLiteral("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR");
+}
+void ChessBoardWidget::setFen(const std::string& fen) {
+    const auto separator=fen.find(' ');
+    const QString placement=QString::fromStdString(fen.substr(0,separator));
+    const auto ranks=placement.split(QLatin1Char('/'));
+    if(ranks.size()!=8) return;
+    for(const auto& rank:ranks) {
+        int files=0;
+        for(const QChar token:rank) files+=token.isDigit()?token.digitValue():1;
+        if(files!=8) return;
+    }
+    placement_=placement; update();
+}
+void ChessBoardWidget::paintEvent(QPaintEvent*) {
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    const int side=std::min(width(),height());
+    const int left=(width()-side)/2, top=(height()-side)/2;
+    const qreal cell=static_cast<qreal>(side)/8.0;
+    painter.fillRect(rect(),QColor("#0f141b"));
+    const auto ranks=placement_.split(QLatin1Char('/'));
+    if(ranks.size()!=8) return;
+    for(int row=0;row<8;++row)
+        for(int col=0;col<8;++col) {
+            const QRectF square(left+col*cell,top+row*cell,cell,cell);
+            painter.fillRect(square,((row+col)%2)==0?QColor("#d9dfd1"):QColor("#718b73"));
+        }
+    for(int row=0;row<8;++row) {
+        int col=0;
+        for(const QChar token:ranks[row]) {
+            if(token.isDigit()) { col+=token.digitValue(); continue; }
+            if(col>=8) break;
+            const QRectF square(left+col*cell,top+row*cell,cell,cell);
+            const qreal pieceSide=cell*0.82;
+            const QRectF target(square.center().x()-pieceSide/2,
+                                square.center().y()-pieceSide/2,pieceSide,pieceSide);
+            const auto pixmap=piecePixmap(token);
+            if(!pixmap.isNull()) painter.drawPixmap(target,pixmap,pixmap.rect());
+            ++col;
+        }
+    }
+    painter.setFont(QFont(QStringLiteral("Segoe UI"),8,QFont::DemiBold));
+    for(int row=0;row<8;++row) {
+        const bool light=((row+0)%2)==0;
+        painter.setPen(light?QColor("#687765"):QColor("#e5ebdf"));
+        const QRectF square(left,top+row*cell,cell,cell);
+        painter.drawText(square.adjusted(4,2,-2,-2),Qt::AlignLeft|Qt::AlignTop,QString::number(8-row));
+    }
+    for(int col=0;col<8;++col) {
+        const bool light=((7+col)%2)==0;
+        painter.setPen(light?QColor("#687765"):QColor("#e5ebdf"));
+        const QRectF square(left+col*cell,top+7*cell,cell,cell);
+        painter.drawText(square.adjusted(2,2,-4,-3),Qt::AlignRight|Qt::AlignBottom,
+                         QString(QChar('a'+col)));
+    }
+    painter.setPen(QPen(QColor("#303946"),1));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawRect(QRectF(left+0.5,top+0.5,side-1.0,side-1.0));
+}
+}

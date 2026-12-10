@@ -1,4 +1,5 @@
 #include "chesslab/ui/match_session_widget.hpp"
+#include "chesslab/ui/chess_board_widget.hpp"
 
 #include <QComboBox>
 #include <QFileDialog>
@@ -30,33 +31,11 @@
 namespace chesslab::ui {
 namespace {
 
-QPixmap drawPiece(QChar piece)
-{
-    QString key;
-    key += piece.isUpper() ? QLatin1Char('w') : QLatin1Char('b');
-    key += piece.toUpper();
-
-    static QHash<QString, QPixmap> cache;
-    const auto cached = cache.constFind(key);
-    if (cached != cache.cend()) return cached.value();
-
-    QSvgRenderer renderer(QStringLiteral(":/pieces/cburnett/%1.svg").arg(key));
-    if (!renderer.isValid()) return {};
-
-    QPixmap pixmap(256, 256);
-    pixmap.fill(Qt::transparent);
-    QPainter painter(&pixmap);
-    painter.setRenderHint(QPainter::Antialiasing);
-    renderer.render(&painter, QRectF(8, 8, 240, 240));
-    cache.insert(key, pixmap);
-    return pixmap;
-}
-
 class BoardWorkspace final : public QWidget
 {
 public:
     explicit BoardWorkspace(QWidget* parent = nullptr)
-        : QWidget(parent), surface_(new QWidget(this))
+        : QWidget(parent), surface_(new ChessBoardWidget(this))
     {
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         setMinimumSize(0, 0);
@@ -170,15 +149,6 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     auto* boardColumnLayout = new QVBoxLayout(boardColumn);
     boardColumnLayout->setContentsMargins(0,2,8,2);
     boardColumnLayout->setSpacing(4);
-    auto* heading = new QHBoxLayout;
-    auto* boardTitle = new QLabel(QStringLiteral("MATCH BOARD"),boardColumn);
-    boardTitle->setStyleSheet(QStringLiteral("color:#c9d1d9;font-size:10pt;font-weight:650;"));
-    auto* variant = new QLabel(QStringLiteral("STANDARD CHESS"),boardColumn);
-    variant->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;"));
-    heading->addWidget(boardTitle); heading->addStretch(); heading->addWidget(variant);
-    boardColumnLayout->addLayout(heading);
-
-    createBoard();
     auto* boardHost = new BoardWorkspace(boardColumn);
     auto makePlayerStrip = [boardHost](const QString& side, QLabel*& nameLabel,
                                       QLabel*& clockLabel, QFrame*& frame) {
@@ -190,7 +160,7 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
         auto* dot = new QLabel(QStringLiteral("●"),frame);
         dot->setStyleSheet(side==QStringLiteral("WHITE")
             ? QStringLiteral("color:#e6edf3;font-size:11pt;")
-            : QStringLiteral("color:#8b949e;font-size:11pt;"));
+            : QStringLiteral("color:#d0d7de;font-size:11pt;"));
         nameLabel = new QLabel(side+QStringLiteral("  ·  Engine not selected"),frame);
         nameLabel->setStyleSheet(QStringLiteral("color:#c9d1d9;font-weight:600;"));
         clockLabel = new QLabel(QStringLiteral("--:--.-"),frame);
@@ -204,27 +174,7 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     makePlayerStrip(QStringLiteral("WHITE"),whitePlayerNameLabel_,whiteClockLabel_,whiteStrip);
     blackPlayerStrip_=blackStrip; whitePlayerStrip_=whiteStrip;
     boardHost->setPlayerStrips(blackStrip,whiteStrip);
-
-    auto* boardSurface = boardHost->boardSurface();
-    boardSurface->setObjectName(QStringLiteral("boardFrame"));
-    boardSurface->setStyleSheet(QStringLiteral("QWidget#boardFrame{background:#0d1117;border:1px solid #30363d;border-radius:5px;}"));
-    auto* grid = new QGridLayout(boardSurface);
-    grid->setSpacing(0); grid->setContentsMargins(1,1,1,1);
-    grid->setColumnMinimumWidth(0,18); grid->setRowMinimumHeight(8,18);
-    for(int row=0;row<8;++row) {
-        grid->setRowStretch(row,1); grid->setColumnStretch(row+1,1);
-        auto* rank=new QLabel(QString::number(8-row),boardSurface);
-        rank->setAlignment(Qt::AlignCenter);
-        rank->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;border:0;"));
-        grid->addWidget(rank,row,0);
-        for(int col=0;col<8;++col) grid->addWidget(boardSquares_[row][col],row,col+1);
-    }
-    for(int col=0;col<8;++col) {
-        auto* file=new QLabel(QString(QChar(static_cast<ushort>('a'+col))),boardSurface);
-        file->setAlignment(Qt::AlignCenter);
-        file->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;border:0;"));
-        grid->addWidget(file,8,col+1);
-    }
+    boardWidget_ = static_cast<ChessBoardWidget*>(boardHost->boardSurface());
     boardColumnLayout->addWidget(boardHost,1);
 
     auto* sidebar=new QWidget(splitter);
@@ -337,42 +287,7 @@ void MatchSessionWidget::createBoard()
 
 void MatchSessionWidget::renderBoard(const std::string& fen)
 {
-    const auto separator = fen.find(' ');
-    const QString placement = QString::fromStdString(fen.substr(0, separator));
-    const QStringList ranks = placement.split(QLatin1Char('/'));
-    if (ranks.size() != 8) return;
-
-    QChar pieces[8][8];
-    for (auto& rank : pieces)
-        std::fill(std::begin(rank), std::end(rank), QChar());
-
-    for (int row = 0; row < 8; ++row) {
-        int column = 0;
-        for (const QChar token : ranks[row]) {
-            if (token.isDigit()) {
-                column += token.digitValue();
-                continue;
-            }
-            if (column >= 8) break;
-            pieces[row][column++] = token;
-        }
-        if (column != 8) return;
-    }
-
-    for (int row = 0; row < 8; ++row) {
-        for (int column = 0; column < 8; ++column) {
-            auto* square = boardSquares_[row][column];
-            const bool light = ((row + column) % 2) == 0;
-            square->setStyleSheet(light
-                ? QStringLiteral("background:#d9dfd1; border:0;")
-                : QStringLiteral("background:#718b73; border:0;"));
-            if (pieces[row][column].isNull()) {
-                square->clear();
-            } else {
-                square->setPixmap(drawPiece(pieces[row][column]));
-            }
-        }
-    }
+    if (boardWidget_) boardWidget_->setFen(fen);
 }
 
 void MatchSessionWidget::chooseWhiteEngine()

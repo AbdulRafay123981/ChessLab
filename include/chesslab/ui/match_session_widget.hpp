@@ -3,6 +3,7 @@
 #include "chesslab/match/engine_match_controller.hpp"
 
 #include <QWidget>
+#include <string>
 
 class QComboBox;
 class QLabel;
@@ -13,6 +14,8 @@ class QTimer;
 class QFrame;
 
 namespace chesslab::ui {
+
+class ChessBoardWidget;
 
 class MatchSessionWidget final : public QWidget {
     Q_OBJECT
@@ -30,7 +33,6 @@ private slots:
     void refreshEngineInfo(match::Side side, const uci::EngineInfo& info);
 
 private:
-    void createBoard();
     void renderBoard(const std::string& fen);
     void setMatchControlsEnabled(bool enabled);
     void handleStateChanged(match::MatchState state);
@@ -55,7 +57,7 @@ private:
     QLabel* whiteInfoLabel_ = nullptr;
     QLabel* blackInfoLabel_ = nullptr;
     QListWidget* moveList_ = nullptr;
-    QLabel* boardSquares_[8][8]{};
+    ChessBoardWidget* boardWidget_ = nullptr;
     QTimer* displayTimer_ = nullptr;
     match::EngineMatchController* controller_ = nullptr;
 };

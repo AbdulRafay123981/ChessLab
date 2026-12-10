@@ -4,6 +4,7 @@
 #include "chesslab/uci/engine_process.hpp"
 
 #include <QWidget>
+#include <string>
 
 class QLabel;
 class QLineEdit;
@@ -11,6 +12,8 @@ class QPushButton;
 class QSpinBox;
 
 namespace chesslab::ui {
+
+class ChessBoardWidget;
 
 class AnalysisSessionWidget final : public QWidget {
     Q_OBJECT
@@ -43,7 +46,7 @@ private:
     QLabel* nodesValueLabel_ = nullptr;
     QLabel* npsValueLabel_ = nullptr;
     QLabel* pvLabel_ = nullptr;
-    QLabel* boardSquares_[8][8]{};
+    ChessBoardWidget* boardWidget_ = nullptr;
     chess::Position position_;
     uci::EngineProcess* engine_ = nullptr;
     bool waitingForReady_ = false;

@@ -1,4 +1,5 @@
 #include "chesslab/ui/analysis_session_widget.hpp"
+#include "chesslab/ui/chess_board_widget.hpp"
 
 #include <QFileDialog>
 #include <QFileInfo>
@@ -51,28 +52,6 @@ protected:
 private:
     QWidget* surface_;
 };
-
-QPixmap analysisPiecePixmap(QChar piece)
-{
-    QString key;
-    key += piece.isUpper() ? QLatin1Char('w') : QLatin1Char('b');
-    key += piece.toUpper();
-
-    static QHash<QString, QPixmap> cache;
-    const auto found = cache.constFind(key);
-    if (found != cache.cend()) return found.value();
-
-    QSvgRenderer renderer(QStringLiteral(":/pieces/cburnett/%1.svg").arg(key));
-    if (!renderer.isValid()) return {};
-
-    QPixmap pixmap(256, 256);
-    pixmap.fill(Qt::transparent);
-    QPainter painter(&pixmap);
-    painter.setRenderHint(QPainter::Antialiasing);
-    renderer.render(&painter, QRectF(8, 8, 240, 240));
-    cache.insert(key, pixmap);
-    return pixmap;
-}
 
 QString analysisScore(const uci::EngineInfo& info)
 {
@@ -141,42 +120,10 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     boardLayoutColumn->setSpacing(8);
 
     auto* boardHost = new AnalysisBoardHost(boardColumn);
-    auto* boardFrame = boardHost->surface();
-    boardFrame->setStyleSheet(QStringLiteral("background:#0f141b;border:1px solid #2a3340;border-radius:5px;"));
-    auto* boardGrid = new QGridLayout(boardFrame);
-    boardGrid->setContentsMargins(1,1,1,1);
-    boardGrid->setSpacing(0);
-    boardGrid->setColumnMinimumWidth(0,20);
-    boardGrid->setRowMinimumHeight(8,20);
-    for(int row=0;row<8;++row) {
-        boardGrid->setRowStretch(row,1);
-        boardGrid->setColumnStretch(row+1,1);
-        auto* rank=new QLabel(QString::number(8-row),boardFrame);
-        rank->setAlignment(Qt::AlignCenter);
-        rank->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;"));
-        boardGrid->addWidget(rank,row,0);
-        for(int col=0;col<8;++col) {
-            auto* square=new QLabel(boardFrame);
-            square->setAlignment(Qt::AlignCenter);
-            square->setMinimumSize(0,0);
-            // A pixmap's size hint must never control a rank's height.
-            // Ignored policies let the grid's equal stretch factors define
-            // all 64 square geometries, whether a square is occupied or not.
-            square->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Ignored);
-            square->setScaledContents(true);
-            square->setMargin(2);
-            boardSquares_[row][col]=square;
-            boardGrid->addWidget(square,row,col+1);
-        }
-    }
-    for(int col=0;col<8;++col) {
-        auto* file=new QLabel(QString(QChar(static_cast<ushort>('a'+col))),boardFrame);
-        file->setAlignment(Qt::AlignCenter);
-        file->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;"));
-        boardGrid->addWidget(file,8,col+1);
-    }
-    boardGrid->setColumnStretch(0,0);
-    boardGrid->setRowStretch(8,0);
+    boardWidget_ = new ChessBoardWidget(boardHost->surface());
+    auto* boardSurfaceLayout = new QVBoxLayout(boardHost->surface());
+    boardSurfaceLayout->setContentsMargins(0,0,0,0);
+    boardSurfaceLayout->addWidget(boardWidget_);
     boardLayoutColumn->addWidget(boardHost,1);
 
     auto* fenCard=new QFrame(boardColumn);
@@ -435,32 +382,7 @@ void AnalysisSessionWidget::showError(const QString& message)
 
 void AnalysisSessionWidget::renderBoard(const std::string& fen)
 {
-    const auto separator = fen.find(' ');
-    const QString placement = QString::fromStdString(fen.substr(0, separator));
-    const QStringList ranks = placement.split(QLatin1Char('/'));
-    if (ranks.size() != 8) return;
-
-    QChar pieces[8][8];
-    for (auto& rank : pieces) std::fill(std::begin(rank), std::end(rank), QChar());
-    for (int row = 0; row < 8; ++row) {
-        int column = 0;
-        for (const QChar token : ranks[row]) {
-            if (token.isDigit()) column += token.digitValue();
-            else if (column < 8) pieces[row][column++] = token;
-        }
-        if (column != 8) return;
-    }
-
-    for (int row = 0; row < 8; ++row) {
-        for (int column = 0; column < 8; ++column) {
-            auto* square = boardSquares_[row][column];
-            square->setStyleSheet(((row + column) % 2) == 0
-                ? QStringLiteral("background:#d9dfd1; border:0;")
-                : QStringLiteral("background:#718b73; border:0;"));
-            if (pieces[row][column].isNull()) square->clear();
-            else square->setPixmap(analysisPiecePixmap(pieces[row][column]));
-        }
-    }
+    if (boardWidget_) boardWidget_->setFen(fen);
 }
 
 } // namespace chesslab::ui
