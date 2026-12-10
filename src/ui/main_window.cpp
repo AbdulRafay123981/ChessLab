@@ -34,6 +34,14 @@ MainWindow::MainWindow(QWidget* parent)
         }
         QTabBar::tab:selected { background: #303a47; color: #f1f3f6; }
         QTabBar::tab:hover:!selected { background: #28313d; }
+        QWidget#tabActions { background:#0d1117; }
+        QWidget#tabActions QPushButton {
+            background:#161b22; color:#c9d1d9; border:1px solid #30363d;
+            border-radius:5px; padding:5px 10px; min-height:22px; font-weight:600;
+        }
+        QWidget#tabActions QPushButton:hover { background:#212b36; border-color:#485563; }
+        QTabBar::close-button { background:transparent; border-radius:4px; }
+        QTabBar::close-button:hover { background:#6e3038; }
     )"));
 
     auto* central = new QWidget(this);
@@ -43,6 +51,7 @@ MainWindow::MainWindow(QWidget* parent)
     setCentralWidget(central);
 
     auto* actions = new QWidget(tabs_);
+    actions->setObjectName(QStringLiteral("tabActions"));
     auto* actionLayout = new QHBoxLayout(actions);
     actionLayout->setContentsMargins(6, 3, 6, 3);
     auto* newAnalysis = new QPushButton(QStringLiteral("+ Analysis"), actions);
