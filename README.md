@@ -5,10 +5,10 @@ Chess and Chess960.
 
 ## Project status
 
-**Early development.** The Qt application shell and chess rules layer are in
-place. The UCI foundation can launch external engines, negotiate the UCI
-handshake, discover engine options, send position/search commands and parse
-search information and best moves.
+**Early development.** The chess rules, UCI process layer, match clock,
+engine-match controller, initial match interface and automated tests are in
+place. The current interface includes a dark theme, custom-drawn chess pieces,
+board coordinates, match clocks, engine telemetry and a move list.
 
 ## Planned direction
 
@@ -55,7 +55,8 @@ recorded in [third_party/chess-library](third_party/chess-library/README.md).
 
 ## Current limitations
 
-The application window is still a placeholder. The UCI process and protocol
-foundation is implemented, but engine selection UI, clock management,
-engine-vs-engine match orchestration, interactive board UI, PGN workflows and
-manual analysis are not implemented yet.
+The first engine-match interface is in place, but it is still an early
+iteration. Chess960 selection, configurable engine options, pause/resume,
+interactive board moves, PGN import/export and the separate manual-analysis
+workspace remain future work. The visual layout and piece artwork will be
+refined based on testing on Windows.
