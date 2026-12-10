@@ -109,7 +109,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     )"));
 
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(16, 10, 16, 10);
+    root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(8);
     auto* content = new QHBoxLayout;
     content->setSpacing(16);

@@ -10,7 +10,9 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QTableWidget>
+#include <QAbstractItemView>
 #include <QHeaderView>
+#include <QTableWidgetItem>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPixmap>
@@ -138,7 +140,7 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     )"));
 
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(16,10,16,10);
+    root->setContentsMargins(0,0,0,0);
     root->setSpacing(7);
     auto* splitter = new QSplitter(Qt::Horizontal,this);
     splitter->setChildrenCollapsible(false);
@@ -157,10 +159,10 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
         frame->setStyleSheet(QStringLiteral("QFrame#playerStrip{background:#161b22;border:1px solid #30363d;border-radius:6px;}"));
         auto* row = new QHBoxLayout(frame);
         row->setContentsMargins(10,2,10,2); row->setSpacing(8);
-        auto* dot = new QLabel(QStringLiteral("●"),frame);
+        auto* dot = new QLabel(side==QStringLiteral("WHITE") ? QStringLiteral("●") : QStringLiteral("○"),frame);
         dot->setStyleSheet(side==QStringLiteral("WHITE")
             ? QStringLiteral("color:#e6edf3;font-size:11pt;")
-            : QStringLiteral("color:#d0d7de;font-size:11pt;"));
+            : QStringLiteral("color:#c9d1d9;font-size:13pt;"));
         nameLabel = new QLabel(side+QStringLiteral("  ·  Engine not selected"),frame);
         nameLabel->setStyleSheet(QStringLiteral("color:#c9d1d9;font-weight:600;"));
         clockLabel = new QLabel(QStringLiteral("--:--.-"),frame);
@@ -214,7 +216,7 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     startButton_->setFixedHeight(36);
     stopButton_=new QPushButton(QStringLiteral("Stop"),setup); stopButton_->setObjectName(QStringLiteral("stopButton"));
     stopButton_->setFixedSize(76,36); stopButton_->setEnabled(false);
-    actions->addWidget(startButton_,1); actions->addWidget(stopButton_); setupLayout->addLayout(actions);
+    actions->addSpacing(54); actions->addWidget(startButton_,1); actions->addWidget(stopButton_); setupLayout->addLayout(actions);
     sideLayout->addWidget(setup);
 
     auto* telemetry=new QGroupBox(QStringLiteral("Engine telemetry"),sidebar);
