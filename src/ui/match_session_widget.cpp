@@ -116,7 +116,7 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     setMinimumSize(720, 560);
 
     setStyleSheet(QStringLiteral(R"(
-        QWidget, QWidget {
+        QWidget {
             background: #171b22;
             color: #e7eaf0;
             font-family: "Segoe UI";
