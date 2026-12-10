@@ -1,5 +1,6 @@
 #include "chesslab/ui/match_session_widget.hpp"
 #include "chesslab/ui/chess_board_widget.hpp"
+#include "chesslab/ui/workspace_layout.hpp"
 
 #include <QComboBox>
 #include <QFileDialog>
@@ -142,14 +143,10 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(0,0,0,0);
     root->setSpacing(7);
-    auto* splitter = new QSplitter(Qt::Horizontal,this);
-    splitter->setChildrenCollapsible(false);
-    splitter->setHandleWidth(1);
-    root->addWidget(splitter,1);
-
-    auto* boardColumn = new QWidget(splitter);
-    auto* boardColumnLayout = new QVBoxLayout(boardColumn);
-    boardColumnLayout->setContentsMargins(0,2,16,2);
+    auto* workspace = new WorkspaceLayout(this);
+    root->addWidget(workspace,1,Qt::AlignLeft);
+    auto* boardColumn = workspace->boardColumn();
+    auto* boardColumnLayout = workspace->boardColumnLayout();
     boardColumnLayout->setSpacing(4);
     auto* boardHost = new BoardWorkspace(boardColumn);
     auto makePlayerStrip = [boardHost](const QString& side, QLabel*& nameLabel,
@@ -179,10 +176,8 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     boardWidget_ = static_cast<ChessBoardWidget*>(boardHost->boardSurface());
     boardColumnLayout->addWidget(boardHost,1);
 
-    auto* sidebar=new QWidget(splitter);
-    sidebar->setMinimumWidth(560); sidebar->setMaximumWidth(600);
-    auto* sideLayout=new QVBoxLayout(sidebar);
-    sideLayout->setContentsMargins(0,2,0,2); sideLayout->setSpacing(12);
+    auto* sidebar = workspace->sidebar();
+    auto* sideLayout = workspace->sidebarLayout();
 
     auto* setup=new QGroupBox(QStringLiteral("Match setup"),sidebar);
     auto* setupLayout=new QVBoxLayout(setup);
@@ -257,10 +252,6 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     moveTable_->setMinimumHeight(150);
     movesLayout->addWidget(moveTable_);
     sideLayout->addWidget(moves,1);
-
-    splitter->addWidget(boardColumn); splitter->addWidget(sidebar);
-    splitter->setStretchFactor(0,1); splitter->setStretchFactor(1,0);
-    splitter->setSizes({1200,600});
 
     statusLabel_=new QLabel(QStringLiteral("Choose an engine for each side, then start a match."),this);
     statusLabel_->setWordWrap(false); statusLabel_->setFixedHeight(32);

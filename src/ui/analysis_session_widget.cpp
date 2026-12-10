@@ -1,5 +1,6 @@
 #include "chesslab/ui/analysis_session_widget.hpp"
 #include "chesslab/ui/chess_board_widget.hpp"
+#include "chesslab/ui/workspace_layout.hpp"
 
 #include <QFileDialog>
 #include <QFileInfo>
@@ -114,14 +115,10 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(8);
-    auto* content = new QHBoxLayout;
-    content->setSpacing(16);
-    root->addLayout(content,1);
-
-    auto* boardColumn = new QWidget(this);
-    boardColumn->setMinimumWidth(480);
-    auto* boardLayoutColumn = new QVBoxLayout(boardColumn);
-    boardLayoutColumn->setContentsMargins(0,0,0,0);
+    auto* workspace = new WorkspaceLayout(this);
+    root->addWidget(workspace,1,Qt::AlignLeft);
+    auto* boardColumn = workspace->boardColumn();
+    auto* boardLayoutColumn = workspace->boardColumnLayout();
     boardLayoutColumn->setSpacing(8);
 
     auto* boardHost = new AnalysisBoardHost(boardColumn);
@@ -147,14 +144,8 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     loadPositionButton_=new QPushButton(QStringLiteral("Load position"),fenCard);
     loadPositionButton_->setFixedSize(132,36);
     fenRow->addWidget(fenLabel); fenRow->addWidget(fenInput_,1); fenRow->addWidget(loadPositionButton_);
-    content->addWidget(boardColumn,3);
-
-    auto* side=new QWidget(this);
-    side->setMinimumWidth(560);
-    side->setMaximumWidth(600);
-    auto* sideLayout=new QVBoxLayout(side);
-    sideLayout->setContentsMargins(0,0,0,0);
-    sideLayout->setSpacing(12);
+    auto* side = workspace->sidebar();
+    auto* sideLayout = workspace->sidebarLayout();
 
     auto* engineCard=new QFrame(side);
     engineCard->setObjectName(QStringLiteral("analysisCard"));
@@ -254,8 +245,6 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     pvLayout->addWidget(pvLabel_,1);
     outputLayout->addWidget(pvPanel,1);
     sideLayout->addWidget(outputCard,1);
-    content->addWidget(side,2);
-
     statusLabel_=new QLabel(QStringLiteral("Load a position and choose an engine to begin."),this);
     statusLabel_->setWordWrap(false);
     statusLabel_->setFixedHeight(32);
