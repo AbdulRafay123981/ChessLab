@@ -126,17 +126,29 @@ if(BUILD_TESTING)
             ${CMAKE_CURRENT_SOURCE_DIR}/include
     )
 
+    add_executable(chesslab_match_controller_tests
+        tests/match/engine_match_controller_tests.cpp
+    )
+    target_link_libraries(chesslab_match_controller_tests
+        PRIVATE
+            Qt6::Core
+            chesslab_match_controller
+    )
+
     if(MSVC)
         target_compile_options(chesslab_chess_tests PRIVATE /W4 /permissive-)
         target_compile_options(chesslab_match_tests PRIVATE /W4 /permissive-)
         target_compile_options(chesslab_uci_tests PRIVATE /W4 /permissive-)
+        target_compile_options(chesslab_match_controller_tests PRIVATE /W4 /permissive-)
     else()
         target_compile_options(chesslab_chess_tests PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(chesslab_match_tests PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(chesslab_uci_tests PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(chesslab_match_controller_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
 
     add_test(NAME chesslab_chess_tests COMMAND chesslab_chess_tests)
     add_test(NAME chesslab_match_tests COMMAND chesslab_match_tests)
     add_test(NAME chesslab_uci_tests COMMAND chesslab_uci_tests)
+    add_test(NAME chesslab_match_controller_tests COMMAND chesslab_match_controller_tests)
 endif()
