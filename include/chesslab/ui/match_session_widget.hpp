@@ -2,7 +2,7 @@
 
 #include "chesslab/match/engine_match_controller.hpp"
 
-#include <QMatchSessionWidget>
+#include <QWidget>
 
 class QComboBox;
 class QLabel;
@@ -13,7 +13,7 @@ class QTimer;
 
 namespace chesslab::ui {
 
-class MatchSessionWidget final : public QMatchSessionWidget {
+class MatchSessionWidget final : public QWidget {
     Q_OBJECT
 
 public:

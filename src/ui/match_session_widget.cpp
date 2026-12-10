@@ -111,12 +111,12 @@ QString pvText(const uci::EngineInfo& info)
 } // namespace
 
 MatchSessionWidget::MatchSessionWidget(QWidget* parent)
-    : QMatchSessionWidget(parent)
+    : QWidget(parent)
 {
     setMinimumSize(720, 560);
 
     setStyleSheet(QStringLiteral(R"(
-        QMatchSessionWidget, QWidget {
+        QWidget, QWidget {
             background: #171b22;
             color: #e7eaf0;
             font-family: "Segoe UI";
