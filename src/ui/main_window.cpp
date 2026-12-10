@@ -13,6 +13,7 @@
 #include <QMessageBox>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPixmap>
 #include <QPushButton>
 #include <QSizePolicy>
 #include <QStringList>
@@ -42,7 +43,6 @@ QPixmap drawPiece(QChar piece)
 
     QPainter painter(&pixmap);
     painter.setRenderHint(QPainter::Antialiasing);
-    painter.scale(1.0, 1.0);
 
     QPen outline(edge, 3.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
     painter.setPen(outline);
@@ -336,7 +336,7 @@ MainWindow::MainWindow(QWidget* parent)
         boardLayout->addWidget(rank, row, 8);
     }
     for (int column = 0; column < 8; ++column) {
-        auto* file = new QLabel(QString(QChar(QLatin1Char('a').unicode() + column)), boardContainer);
+        auto* file = new QLabel(QString(QChar(static_cast<ushort>(QLatin1Char('a').unicode() + column))), boardContainer);
         file->setAlignment(Qt::AlignCenter);
         file->setStyleSheet(QStringLiteral("color:#8793a2; font-size:8pt; border:0;"));
         boardLayout->addWidget(file, 8, column);
