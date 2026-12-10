@@ -15,6 +15,8 @@
 #include <QPainterPath>
 #include <QPixmap>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QFrame>
 #include <QResizeEvent>
 #include <QSvgRenderer>
 #include <QHash>
@@ -122,6 +124,7 @@ MainWindow::MainWindow(QWidget* parent)
             font-family: "Segoe UI";
             font-size: 10pt;
         }
+        QLabel { background: transparent; }
         QLabel#appTitle { color: #f4f5f7; font-size: 21pt; font-weight: 700; }
         QLabel#subtitle { color: #929baa; font-size: 9pt; }
         QLabel#sectionTitle { color: #e8ebf1; font-size: 10pt; font-weight: 650; }
@@ -183,25 +186,8 @@ MainWindow::MainWindow(QWidget* parent)
 
     auto* central = new QWidget(this);
     auto* root = new QVBoxLayout(central);
-    root->setContentsMargins(24, 18, 24, 18);
-    root->setSpacing(14);
-
-    auto* header = new QHBoxLayout;
-    auto* titleColumn = new QVBoxLayout;
-    auto* heading = new QLabel(QStringLiteral("ChessLab"), central);
-    heading->setObjectName(QStringLiteral("appTitle"));
-    auto* subtitle = new QLabel(QStringLiteral("ENGINE ARENA  /  ANALYSIS WORKSPACE"), central);
-    subtitle->setObjectName(QStringLiteral("subtitle"));
-    titleColumn->addWidget(heading);
-    titleColumn->addWidget(subtitle);
-    header->addLayout(titleColumn);
-    header->addStretch();
-    auto* mode = new QLabel(QStringLiteral("ENGINE MATCH"), central);
-    mode->setStyleSheet(QStringLiteral(
-        "QLabel { color:#a9c9ae; background:#26372c; border:1px solid #3b5742;"
-        " border-radius:6px; padding:7px 11px; font-size:9pt; font-weight:700; }"));
-    header->addWidget(mode, 0, Qt::AlignVCenter);
-    root->addLayout(header);
+    root->setContentsMargins(18, 12, 18, 12);
+    root->setSpacing(8);
 
     auto* content = new QHBoxLayout;
     content->setSpacing(18);
@@ -257,9 +243,18 @@ MainWindow::MainWindow(QWidget* parent)
     boardFooter->setStyleSheet(QStringLiteral("color:#7f8b9b; font-size:8pt;"));
     boardColumn->addWidget(boardFooter);
 
-    auto* rightColumn = new QVBoxLayout;
+    auto* rightScroll = new QScrollArea(central);
+    rightScroll->setWidgetResizable(true);
+    rightScroll->setFrameShape(QFrame::NoFrame);
+    rightScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    rightScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    rightScroll->setStyleSheet(QStringLiteral("QScrollArea { background:transparent; border:0; }"));
+    auto* rightPanel = new QWidget(rightScroll);
+    auto* rightColumn = new QVBoxLayout(rightPanel);
+    rightColumn->setContentsMargins(2, 8, 8, 8);
     rightColumn->setSpacing(11);
-    content->addLayout(rightColumn, 9);
+    rightScroll->setWidget(rightPanel);
+    content->addWidget(rightScroll, 9);
 
     auto* setupGroup = new QGroupBox(QStringLiteral("Match setup"), central);
     auto* setupLayout = new QVBoxLayout(setupGroup);
