@@ -40,6 +40,8 @@ private:
     QLabel* statusLabel_ = nullptr;
     QLabel* evaluationLabel_ = nullptr;
     QLabel* depthLabel_ = nullptr;
+    QLabel* nodesValueLabel_ = nullptr;
+    QLabel* npsValueLabel_ = nullptr;
     QLabel* pvLabel_ = nullptr;
     QLabel* boardSquares_[8][8]{};
     chess::Position position_;

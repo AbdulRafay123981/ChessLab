@@ -17,6 +17,7 @@ MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
 {
     setWindowTitle(QStringLiteral("ChessLab"));
+    setStyleSheet(QStringLiteral("QMainWindow,QWidget#centralwidget { background:#0f141b; color:#e6eaf0; }"));
     resize(1380, 900);
     setMinimumSize(1080, 760);
 
@@ -26,13 +27,13 @@ MainWindow::MainWindow(QWidget* parent)
     tabs_->setDocumentMode(true);
     tabs_->tabBar()->setExpanding(false);
     tabs_->setStyleSheet(QStringLiteral(R"(
-        QTabWidget::pane { border: 1px solid #303946; background: #171b22; }
+        QTabWidget { background:#0f141b; }\n        QTabWidget::pane { border: 1px solid #2a3340; background: #0f141b; }
         QTabBar::tab {
-            background: #202630; color: #aeb8c6;
+            background: #161d27; color: #9aa4b2;
             border: 1px solid #303946; border-bottom: 0;
-            padding: 10px 16px; margin-right: 3px;
+            padding: 8px 16px; margin: 0 3px 0 0; border-radius:5px 5px 0 0;
         }
-        QTabBar::tab:selected { background: #303a47; color: #f1f3f6; }
+        QTabBar::tab:selected { background: #1a212c; color: #e6eaf0; border-bottom:2px solid #3da35d; }
         QTabBar::tab:hover:!selected { background: #28313d; }
         QWidget#tabActions { background:#0d1117; }
         QWidget#tabActions QPushButton {
@@ -46,7 +47,9 @@ MainWindow::MainWindow(QWidget* parent)
 
     auto* central = new QWidget(this);
     auto* layout = new QVBoxLayout(central);
-    layout->setContentsMargins(0, 0, 0, 0);
+    central->setObjectName(QStringLiteral("centralwidget"));
+    central->setStyleSheet(QStringLiteral("background:#0f141b;"));
+    layout->setContentsMargins(8, 4, 8, 6);
     layout->addWidget(tabs_);
     setCentralWidget(central);
 
