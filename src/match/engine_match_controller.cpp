@@ -362,12 +362,8 @@ void EngineMatchController::handleBestMove(
         return;
     }
 
-    if (!position_.isLegalUci(bestMove.move)) {
-        fail(QStringLiteral("Engine returned an illegal move: ")
-             + QString::fromStdString(bestMove.move));
-        return;
-    }
-
+    // Settle the clock before judging the move: a flag fall takes
+    // precedence even if the engine's returned move is malformed.
     if (!clock_.completeTurn()) {
         const auto flagged = clock_.flaggedSide();
         const Side loser = flagged.value_or(side);
@@ -375,6 +371,12 @@ void EngineMatchController::handleBestMove(
                    ? chess::GameOutcome::BlackWins
                    : chess::GameOutcome::WhiteWins,
                MatchEndReason::Timeout);
+        return;
+    }
+
+    if (!position_.isLegalUci(bestMove.move)) {
+        fail(QStringLiteral("Engine returned an illegal move: ")
+             + QString::fromStdString(bestMove.move));
         return;
     }
 
@@ -443,6 +445,11 @@ void EngineMatchController::finish(
         engines_[index(*searchingSide_)]->stopSearch();
         searchingSide_.reset();
     }
+    for (auto* engine : engines_) {
+        if (engine->isRunning()) {
+            engine->quit();
+        }
+    }
 
     result_ = MatchResult{outcome, reason, position_.fen(), moves_};
     state_ = MatchState::Finished;
@@ -461,6 +468,7 @@ void EngineMatchController::fail(const QString& message)
     for (auto* engine : engines_) {
         if (engine->isRunning()) {
             engine->stopSearch();
+            engine->quit();
         }
     }
 
