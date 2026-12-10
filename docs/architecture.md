@@ -29,6 +29,29 @@ position generation remains an application responsibility. Its PGN reader is
 streaming and intentionally not lossless/full-PGN-compliance; import workflows
 must validate moves and preserve any metadata ChessLab needs separately.
 
+## UCI engine integration
+
+The UCI layer is split into two parts:
+
+- `protocol` contains standard-library-only parsers and data structures for
+  engine options, search information, scores, principal variations and best
+  moves. It can be tested without starting an engine process.
+- `EngineProcess` owns a Qt `QProcess`, handles asynchronous standard
+  input/output, starts the UCI handshake, exposes discovered engine options,
+  sends readiness/new-game/position/search/stop/quit commands and reports
+  engine output through Qt signals.
+
+Search limits are represented independently from clock policy. The current
+`GoLimits` structure can express clock values and increments in milliseconds,
+moves-to-go, depth, nodes, move time, ponder and infinite search. The future
+match controller remains responsible for deciding which limits to send.
+
+The process wrapper does not assume a particular engine, does not parse chess
+moves itself, and does not own a chess clock. The application must validate
+returned best moves against its current position before applying them. The
+engine's advertised `UCI_Chess960` option must be configured by the future
+engine/match controller before Chess960 play.
+
 ## Proposed subsystem boundaries
 
 ### 1. Application and user interface
@@ -44,18 +67,7 @@ responsible for legal move handling, check and game-ending conditions, FEN
 handling, and variant-specific rules. The third-party library is isolated behind
 the application-owned Position API.
 
-### 3. UCI engine integration
-
-The engine subsystem manages external UCI-compatible processes. Its boundary
-will cover process startup and shutdown, stdin/stdout communication, UCI
-handshakes, option configuration, readiness, search commands, information
-updates and error handling.
-
-Engine-specific settings must remain configurable rather than being hardcoded
-for one engine. Chess960 UCI castling notation must be selected according to the
-engine's advertised `UCI_Chess960` option and the active variant.
-
-### 4. Match controller and clocks
+### 3. Match controller and clocks
 
 The match controller coordinates two engine participants, the current position,
 move validation, match state and game termination.
@@ -68,7 +80,7 @@ asymmetric starting times and unlimited time.
 Depth-limited and node-limited engine searches are separate experimental
 conditions, not substitutes for clock-based time controls.
 
-### 5. Analysis
+### 4. Analysis
 
 Analysis should be usable independently of engine matches. It will eventually
 accept positions and games from FEN and PGN, run a selected engine, and present
@@ -78,7 +90,7 @@ A completed engine game should be saved and made available for manual analysis.
 Automatic blunder reports and game-review classifications are not part of the
 initial scope.
 
-### 6. Game storage
+### 5. Game storage
 
 PGN is the natural interchange format for games. A local database may later
 index games and preserve match metadata such as engine configurations, time

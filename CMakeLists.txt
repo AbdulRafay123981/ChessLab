@@ -14,7 +14,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 6.2 REQUIRED COMPONENTS Core Widgets)
 
 add_library(chesslab_chess_rules INTERFACE)
 target_include_directories(chesslab_chess_rules
@@ -34,6 +34,20 @@ target_link_libraries(chesslab_chess
         chesslab_chess_rules
 )
 
+add_library(chesslab_uci
+    include/chesslab/uci/engine_process.hpp
+    src/uci/engine_process.cpp
+    src/uci/protocol.cpp
+)
+target_include_directories(chesslab_uci
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+target_link_libraries(chesslab_uci
+    PUBLIC
+        Qt6::Core
+)
+
 add_executable(chesslab
     src/main.cpp
 )
@@ -41,13 +55,16 @@ target_link_libraries(chesslab
     PRIVATE
         Qt6::Widgets
         chesslab_chess
+        chesslab_uci
 )
 
 if(MSVC)
     target_compile_options(chesslab_chess PRIVATE /W4 /permissive-)
+    target_compile_options(chesslab_uci PRIVATE /W4 /permissive-)
     target_compile_options(chesslab PRIVATE /W4 /permissive-)
 else()
     target_compile_options(chesslab_chess PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(chesslab_uci PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(chesslab PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
@@ -60,10 +77,24 @@ if(BUILD_TESTING)
         PRIVATE
             chesslab_chess
     )
+
+    add_executable(chesslab_uci_tests
+        tests/uci/protocol_tests.cpp
+        src/uci/protocol.cpp
+    )
+    target_include_directories(chesslab_uci_tests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+
     if(MSVC)
         target_compile_options(chesslab_chess_tests PRIVATE /W4 /permissive-)
+        target_compile_options(chesslab_uci_tests PRIVATE /W4 /permissive-)
     else()
         target_compile_options(chesslab_chess_tests PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(chesslab_uci_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
+
     add_test(NAME chesslab_chess_tests COMMAND chesslab_chess_tests)
+    add_test(NAME chesslab_uci_tests COMMAND chesslab_uci_tests)
 endif()
