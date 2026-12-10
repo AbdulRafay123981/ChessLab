@@ -3,7 +3,6 @@
 #include <QComboBox>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QFont>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -12,10 +11,9 @@
 #include <QListWidget>
 #include <QMessageBox>
 #include <QPainter>
-#include <QPainterPath>
 #include <QPixmap>
 #include <QPushButton>
-#include <QScrollArea>
+#include <QSplitter>
 #include <QFrame>
 #include <QResizeEvent>
 #include <QSvgRenderer>
@@ -54,31 +52,48 @@ QPixmap drawPiece(QChar piece)
     return pixmap;
 }
 
-class SquareBoardHost final : public QWidget
+class BoardWorkspace final : public QWidget
 {
 public:
-    explicit SquareBoardHost(QWidget* parent = nullptr)
+    explicit BoardWorkspace(QWidget* parent = nullptr)
         : QWidget(parent), surface_(new QWidget(this))
     {
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-        setMinimumSize(420, 420);
+        setMinimumSize(0, 0);
     }
 
-    QWidget* surface() const { return surface_; }
+    QWidget* boardSurface() const { return surface_; }
+
+    void setPlayerStrips(QWidget* top, QWidget* bottom)
+    {
+        topStrip_ = top;
+        bottomStrip_ = bottom;
+    }
 
 protected:
     void resizeEvent(QResizeEvent* event) override
     {
         QWidget::resizeEvent(event);
+        constexpr int stripHeight = 36;
+        constexpr int stripGap = 4;
         const QSize area = event->size();
-        const int side = std::min(area.width(), area.height());
-        surface_->setGeometry((area.width() - side) / 2,
-                              (area.height() - side) / 2,
-                              side, side);
+        const int side = std::max(0, std::min(area.width(),
+            area.height() - 2 * (stripHeight + stripGap)));
+        const int totalHeight = side + 2 * stripHeight + 2 * stripGap;
+        const int x = (area.width() - side) / 2;
+        const int y = (area.height() - totalHeight) / 2;
+        if (topStrip_) topStrip_->setGeometry(x, y, side, stripHeight);
+        surface_->setGeometry(x, y + stripHeight + stripGap, side, side);
+        if (bottomStrip_) {
+            bottomStrip_->setGeometry(x, y + stripHeight + stripGap
+                + side + stripGap, side, stripHeight);
+        }
     }
 
 private:
     QWidget* surface_;
+    QWidget* topStrip_ = nullptr;
+    QWidget* bottomStrip_ = nullptr;
 };
 
 QString scoreText(const uci::EngineInfo& info)
@@ -113,287 +128,195 @@ QString pvText(const uci::EngineInfo& info)
 MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     : QWidget(parent)
 {
-    setMinimumSize(720, 560);
-
+    setMinimumSize(900, 620);
     setStyleSheet(QStringLiteral(R"(
-        QWidget {
-            background: #171b22;
-            color: #e7eaf0;
-            font-family: "Segoe UI";
-            font-size: 10pt;
-        }
-        QLabel { background: transparent; }
-        QLabel#appTitle { color: #f4f5f7; font-size: 21pt; font-weight: 700; }
-        QLabel#subtitle { color: #929baa; font-size: 9pt; }
-        QLabel#sectionTitle { color: #e8ebf1; font-size: 10pt; font-weight: 650; }
-        QGroupBox {
-            background: #202630;
-            border: 1px solid #303946;
-            border-radius: 10px;
-            margin-top: 13px;
-            padding: 14px 12px 12px 12px;
-            font-weight: 650;
-            color: #dfe4ec;
-        }
-        QGroupBox::title {
-            subcontrol-origin: margin;
-            left: 13px;
-            padding: 0 6px;
-            color: #aeb8c6;
-        }
-        QLineEdit, QComboBox, QListWidget {
-            background: #171d25;
-            color: #e7eaf0;
-            border: 1px solid #374252;
-            border-radius: 6px;
-            padding: 8px;
-            selection-background-color: #496b58;
-        }
-        QLineEdit:focus, QComboBox:focus { border: 1px solid #83a98b; }
-        QComboBox::drop-down { border: 0; width: 24px; }
-        QComboBox QAbstractItemView {
-            background: #202630;
-            color: #e7eaf0;
-            selection-background-color: #354b3d;
-            border: 1px solid #374252;
-        }
-        QPushButton {
-            background: #303a47;
-            color: #edf0f5;
-            border: 1px solid #465365;
-            border-radius: 7px;
-            padding: 9px 13px;
-            font-weight: 600;
-        }
-        QPushButton:hover { background: #3b4858; }
-        QPushButton:pressed { background: #29323e; }
-        QPushButton:disabled { color: #697382; background: #252c36; border-color: #303946; }
-        QPushButton#startButton {
-            background: #527d5c;
-            border-color: #628e6c;
-            color: #ffffff;
-        }
-        QPushButton#startButton:hover { background: #608e6a; }
-        QPushButton#stopButton { background: #663d43; border-color: #805057; }
-        QPushButton#stopButton:hover { background: #79484f; }
-        QListWidget { padding: 5px; }
-        QScrollBar:vertical { background: #171d25; width: 10px; margin: 2px; }
-        QScrollBar::handle:vertical { background: #465365; border-radius: 4px; min-height: 24px; }
-        QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+        QWidget { background:#0d1117; color:#e6edf3; font-family:"Segoe UI"; font-size:9pt; }
+        QLabel { background:transparent; }
+        QGroupBox { background:#161b22; border:1px solid #30363d; border-radius:8px;
+                    margin-top:12px; padding:10px; font-weight:650; color:#c9d1d9; }
+        QGroupBox::title { subcontrol-origin:margin; left:10px; padding:0 5px; color:#c9d1d9; }
+        QLineEdit,QComboBox,QListWidget { background:#0d1117; color:#e6edf3; border:1px solid #30363d;
+                    border-radius:6px; padding:5px 8px; selection-background-color:#315b42; }
+        QLineEdit:focus,QComboBox:focus { border:1px solid #6eaa7a; }
+        QComboBox::drop-down { border:0; width:22px; }
+        QPushButton { background:#21262d; color:#e6edf3; border:1px solid #484f58;
+                    border-radius:6px; padding:5px 10px; min-height:24px; font-weight:600; }
+        QPushButton:hover { background:#30363d; }
+        QPushButton:disabled { color:#6e7681; background:#161b22; border-color:#30363d; }
+        QPushButton#startButton { background:#238636; border-color:#2ea043; color:white; }
+        QPushButton#startButton:hover { background:#2ea043; }
+        QPushButton#stopButton { background:#3b1f24; border-color:#a33b46; color:#ffb4b4; }
+        QPushButton#stopButton:hover { background:#57262d; }
+        QListWidget { padding:3px; }
+        QListWidget::item { min-height:25px; padding:3px 6px; }
+        QListWidget::item:alternate { background:#1b222c; }
+        QScrollBar:vertical { background:transparent; width:8px; margin:2px 0; }
+        QScrollBar::handle:vertical { background:#484f58; border-radius:4px; min-height:24px; }
+        QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical { height:0; }
+        QSplitter::handle { background:#30363d; width:5px; }
+        QSplitter::handle:hover { background:#6eaa7a; }
     )"));
 
-    auto* central = this;
-    auto* root = new QVBoxLayout(central);
-    root->setContentsMargins(18, 12, 18, 12);
-    root->setSpacing(8);
+    auto* root = new QVBoxLayout(this);
+    root->setContentsMargins(14,10,14,10);
+    root->setSpacing(7);
+    auto* splitter = new QSplitter(Qt::Horizontal,this);
+    splitter->setChildrenCollapsible(false);
+    splitter->setHandleWidth(5);
+    root->addWidget(splitter,1);
 
-    auto* content = new QHBoxLayout;
-    content->setSpacing(18);
-    root->addLayout(content, 1);
-
-    auto* boardColumn = new QVBoxLayout;
-    boardColumn->setSpacing(8);
-    content->addLayout(boardColumn, 11);
-
-    auto* boardTop = new QHBoxLayout;
-    auto* boardLabel = new QLabel(QStringLiteral("BOARD"), central);
-    boardLabel->setObjectName(QStringLiteral("sectionTitle"));
-    auto* boardHint = new QLabel(QStringLiteral("STANDARD CHESS"), central);
-    boardHint->setStyleSheet(QStringLiteral("color:#7f8b9b; font-size:8pt;"));
-    boardTop->addWidget(boardLabel);
-    boardTop->addStretch();
-    boardTop->addWidget(boardHint);
-    boardColumn->addLayout(boardTop);
+    auto* boardColumn = new QWidget(splitter);
+    auto* boardColumnLayout = new QVBoxLayout(boardColumn);
+    boardColumnLayout->setContentsMargins(0,2,8,2);
+    boardColumnLayout->setSpacing(4);
+    auto* heading = new QHBoxLayout;
+    auto* boardTitle = new QLabel(QStringLiteral("MATCH BOARD"),boardColumn);
+    boardTitle->setStyleSheet(QStringLiteral("color:#c9d1d9;font-size:10pt;font-weight:650;"));
+    auto* variant = new QLabel(QStringLiteral("STANDARD CHESS"),boardColumn);
+    variant->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;"));
+    heading->addWidget(boardTitle); heading->addStretch(); heading->addWidget(variant);
+    boardColumnLayout->addLayout(heading);
 
     createBoard();
-    auto* boardHost = new SquareBoardHost(central);
-    auto* boardContainer = boardHost->surface();
-    boardContainer->setObjectName(QStringLiteral("boardFrame"));
-    boardContainer->setStyleSheet(QStringLiteral(
-        "QWidget#boardFrame { background:#11161d; border:1px solid #303946;"
-        " border-radius:8px; }"));
-    auto* boardLayout = new QGridLayout(boardContainer);
-    boardLayout->setSpacing(0);
-    boardLayout->setContentsMargins(9, 9, 9, 9);
-    boardLayout->setColumnMinimumWidth(8, 22);
-    boardLayout->setRowMinimumHeight(8, 22);
-    for (int row = 0; row < 8; ++row) {
-        boardLayout->setRowStretch(row, 1);
-        boardLayout->setColumnStretch(row, 1);
-        for (int column = 0; column < 8; ++column)
-            boardLayout->addWidget(boardSquares_[row][column], row, column);
-        auto* rank = new QLabel(QString::number(8 - row), boardContainer);
+    auto* boardHost = new BoardWorkspace(boardColumn);
+    auto makePlayerStrip = [boardHost](const QString& side, QLabel*& nameLabel,
+                                      QLabel*& clockLabel, QFrame*& frame) {
+        frame = new QFrame(boardHost);
+        frame->setObjectName(QStringLiteral("playerStrip"));
+        frame->setStyleSheet(QStringLiteral("QFrame#playerStrip{background:#161b22;border:1px solid #30363d;border-radius:6px;}"));
+        auto* row = new QHBoxLayout(frame);
+        row->setContentsMargins(10,2,10,2); row->setSpacing(8);
+        auto* dot = new QLabel(QStringLiteral("●"),frame);
+        dot->setStyleSheet(side==QStringLiteral("WHITE")
+            ? QStringLiteral("color:#e6edf3;font-size:11pt;")
+            : QStringLiteral("color:#8b949e;font-size:11pt;"));
+        nameLabel = new QLabel(side+QStringLiteral("  ·  Engine not selected"),frame);
+        nameLabel->setStyleSheet(QStringLiteral("color:#c9d1d9;font-weight:600;"));
+        clockLabel = new QLabel(QStringLiteral("--:--.-"),frame);
+        clockLabel->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
+        clockLabel->setStyleSheet(QStringLiteral("color:#e6edf3;font-size:17pt;font-weight:700;font-family:'Consolas','Cascadia Mono',monospace;"));
+        row->addWidget(dot); row->addWidget(nameLabel,1); row->addWidget(clockLabel);
+    };
+    auto* blackStrip = static_cast<QFrame*>(nullptr);
+    auto* whiteStrip = static_cast<QFrame*>(nullptr);
+    makePlayerStrip(QStringLiteral("BLACK"),blackPlayerNameLabel_,blackClockLabel_,blackStrip);
+    makePlayerStrip(QStringLiteral("WHITE"),whitePlayerNameLabel_,whiteClockLabel_,whiteStrip);
+    blackPlayerStrip_=blackStrip; whitePlayerStrip_=whiteStrip;
+    boardHost->setPlayerStrips(blackStrip,whiteStrip);
+
+    auto* boardSurface = boardHost->boardSurface();
+    boardSurface->setObjectName(QStringLiteral("boardFrame"));
+    boardSurface->setStyleSheet(QStringLiteral("QWidget#boardFrame{background:#0d1117;border:1px solid #30363d;border-radius:5px;}"));
+    auto* grid = new QGridLayout(boardSurface);
+    grid->setSpacing(0); grid->setContentsMargins(1,1,1,1);
+    grid->setColumnMinimumWidth(0,18); grid->setRowMinimumHeight(8,18);
+    for(int row=0;row<8;++row) {
+        grid->setRowStretch(row,1); grid->setColumnStretch(row+1,1);
+        auto* rank=new QLabel(QString::number(8-row),boardSurface);
         rank->setAlignment(Qt::AlignCenter);
-        rank->setStyleSheet(QStringLiteral("color:#8793a2; font-size:8pt; border:0;"));
-        boardLayout->addWidget(rank, row, 8);
+        rank->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;border:0;"));
+        grid->addWidget(rank,row,0);
+        for(int col=0;col<8;++col) grid->addWidget(boardSquares_[row][col],row,col+1);
     }
-    for (int column = 0; column < 8; ++column) {
-        auto* file = new QLabel(QString(QChar(static_cast<ushort>(QLatin1Char('a').unicode() + column))), boardContainer);
+    for(int col=0;col<8;++col) {
+        auto* file=new QLabel(QString(QChar(static_cast<ushort>('a'+col))),boardSurface);
         file->setAlignment(Qt::AlignCenter);
-        file->setStyleSheet(QStringLiteral("color:#8793a2; font-size:8pt; border:0;"));
-        boardLayout->addWidget(file, 8, column);
+        file->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;border:0;"));
+        grid->addWidget(file,8,col+1);
     }
-    boardLayout->setColumnStretch(8, 0);
-    boardLayout->setRowStretch(8, 0);
-    boardColumn->addWidget(boardHost, 1);
+    boardColumnLayout->addWidget(boardHost,1);
 
-    auto* boardFooter = new QLabel(QStringLiteral("White at bottom  ·  Coordinates shown from White's perspective"), central);
-    boardFooter->setStyleSheet(QStringLiteral("color:#7f8b9b; font-size:8pt;"));
-    boardColumn->addWidget(boardFooter);
+    auto* sidebar=new QWidget(splitter);
+    sidebar->setMinimumWidth(330); sidebar->setMaximumWidth(520);
+    auto* sideLayout=new QVBoxLayout(sidebar);
+    sideLayout->setContentsMargins(5,2,2,2); sideLayout->setSpacing(7);
 
-    auto* rightScroll = new QScrollArea(central);
-    rightScroll->setWidgetResizable(true);
-    rightScroll->setFrameShape(QFrame::NoFrame);
-    rightScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    rightScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-    rightScroll->setStyleSheet(QStringLiteral("QScrollArea { background:transparent; border:0; }"));
-    auto* rightPanel = new QWidget(rightScroll);
-    auto* rightColumn = new QVBoxLayout(rightPanel);
-    rightColumn->setContentsMargins(2, 8, 8, 8);
-    rightColumn->setSpacing(11);
-    rightScroll->setWidget(rightPanel);
-    content->addWidget(rightScroll, 9);
-
-    auto* setupGroup = new QGroupBox(QStringLiteral("Match setup"), central);
-    auto* setupLayout = new QVBoxLayout(setupGroup);
-    setupLayout->setSpacing(10);
-
-    auto addEngineRow = [this, setupLayout, setupGroup](const QString& labelText,
-                                                QLineEdit*& field,
-                                                QPushButton*& browse,
-                                                auto callback) {
-        auto* label = new QLabel(labelText, setupGroup);
-        label->setStyleSheet(QStringLiteral("color:#aeb8c6; font-size:9pt;"));
-        field = new QLineEdit(setupGroup);
-        field->setMinimumHeight(40);
-        field->setPlaceholderText(QStringLiteral("Choose UCI engine executable…"));
-        browse = new QPushButton(QStringLiteral("Browse"), setupGroup);
-        browse->setMinimumSize(90, 40);
-        auto* row = new QHBoxLayout;
-        row->setSpacing(7);
-        row->addWidget(field, 1);
-        row->addWidget(browse);
-        setupLayout->addWidget(label);
+    auto* setup=new QGroupBox(QStringLiteral("Match setup"),sidebar);
+    auto* setupLayout=new QVBoxLayout(setup);
+    setupLayout->setContentsMargins(10,13,10,9); setupLayout->setSpacing(7);
+    auto addEngineRow=[this,setupLayout,setup](const QString& side,QLineEdit*& field,
+                                               QPushButton*& browse,auto callback) {
+        auto* label=new QLabel(side,setup); label->setFixedWidth(48);
+        label->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:650;"));
+        field=new QLineEdit(setup); field->setFixedHeight(34);
+        field->setPlaceholderText(QStringLiteral("Choose UCI engine…"));
+        browse=new QPushButton(QStringLiteral("Browse"),setup); browse->setFixedSize(72,34);
+        auto* row=new QHBoxLayout; row->setSpacing(6);
+        row->addWidget(label); row->addWidget(field,1); row->addWidget(browse);
         setupLayout->addLayout(row);
-        QObject::connect(browse, &QPushButton::clicked, this, callback);
+        connect(browse,&QPushButton::clicked,this,callback);
     };
+    QPushButton* whiteBrowse=nullptr; QPushButton* blackBrowse=nullptr;
+    addEngineRow(QStringLiteral("WHITE"),whiteEnginePath_,whiteBrowse,[this]{chooseWhiteEngine();});
+    addEngineRow(QStringLiteral("BLACK"),blackEnginePath_,blackBrowse,[this]{chooseBlackEngine();});
+    auto* timeRow=new QHBoxLayout;
+    auto* timeLabel=new QLabel(QStringLiteral("TIME"),setup); timeLabel->setFixedWidth(48);
+    timeLabel->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:650;"));
+    timeControlBox_=new QComboBox(setup);
+    timeControlBox_->addItems({QStringLiteral("Bullet  ·  1+0"),QStringLiteral("Bullet  ·  2+1"),
+        QStringLiteral("Blitz   ·  3+0"),QStringLiteral("Blitz   ·  3+2"),QStringLiteral("Blitz   ·  5+0"),
+        QStringLiteral("Rapid   ·  10+0"),QStringLiteral("Rapid   ·  15+10")});
+    timeControlBox_->setCurrentIndex(3); timeControlBox_->setFixedHeight(34);
+    timeRow->addWidget(timeLabel); timeRow->addWidget(timeControlBox_,1); setupLayout->addLayout(timeRow);
+    auto* actions=new QHBoxLayout;
+    startButton_=new QPushButton(QStringLiteral("Start match"),setup); startButton_->setObjectName(QStringLiteral("startButton"));
+    startButton_->setFixedHeight(36);
+    stopButton_=new QPushButton(QStringLiteral("Stop"),setup); stopButton_->setObjectName(QStringLiteral("stopButton"));
+    stopButton_->setFixedSize(76,36); stopButton_->setEnabled(false);
+    actions->addWidget(startButton_,1); actions->addWidget(stopButton_); setupLayout->addLayout(actions);
+    sideLayout->addWidget(setup);
 
-    QPushButton* whiteBrowse = nullptr;
-    QPushButton* blackBrowse = nullptr;
-    addEngineRow(QStringLiteral("WHITE ENGINE"), whiteEnginePath_, whiteBrowse,
-                 [this] { chooseWhiteEngine(); });
-    addEngineRow(QStringLiteral("BLACK ENGINE"), blackEnginePath_, blackBrowse,
-                 [this] { chooseBlackEngine(); });
-
-    auto* timeLabel = new QLabel(QStringLiteral("TIME CONTROL"), setupGroup);
-    timeLabel->setStyleSheet(QStringLiteral("color:#aeb8c6; font-size:9pt;"));
-    setupLayout->addWidget(timeLabel);
-    timeControlBox_ = new QComboBox(setupGroup);
-    timeControlBox_->addItems({
-        QStringLiteral("Bullet  ·  1+0"),
-        QStringLiteral("Bullet  ·  2+1"),
-        QStringLiteral("Blitz   ·  3+0"),
-        QStringLiteral("Blitz   ·  3+2"),
-        QStringLiteral("Blitz   ·  5+0"),
-        QStringLiteral("Rapid   ·  10+0"),
-        QStringLiteral("Rapid   ·  15+10")
-    });
-    timeControlBox_->setCurrentIndex(3);
-    timeControlBox_->setMinimumHeight(40);
-    setupLayout->addWidget(timeControlBox_);
-
-    auto* actions = new QHBoxLayout;
-    startButton_ = new QPushButton(QStringLiteral("Start match"), setupGroup);
-    startButton_->setObjectName(QStringLiteral("startButton"));
-    startButton_->setMinimumHeight(42);
-    stopButton_ = new QPushButton(QStringLiteral("Stop"), setupGroup);
-    stopButton_->setObjectName(QStringLiteral("stopButton"));
-    stopButton_->setMinimumSize(88, 42);
-    stopButton_->setEnabled(false);
-    actions->addWidget(startButton_, 1);
-    actions->addWidget(stopButton_);
-    setupLayout->addLayout(actions);
-    setupGroup->setMinimumHeight(260);
-    rightColumn->addWidget(setupGroup);
-
-    auto* clocksGroup = new QGroupBox(QStringLiteral("Match clocks"), central);
-    auto* clocksLayout = new QVBoxLayout(clocksGroup);
-    clocksLayout->setSpacing(8);
-    auto makeClockRow = [clocksGroup, clocksLayout](const QString& side,
-                                                    QLabel*& clock,
-                                                    const QString& dotColor) {
-        auto* row = new QHBoxLayout;
-        auto* dot = new QLabel(QStringLiteral("●"), clocksGroup);
-        dot->setStyleSheet(QStringLiteral("color:%1; font-size:12pt;").arg(dotColor));
-        auto* name = new QLabel(side, clocksGroup);
-        name->setStyleSheet(QStringLiteral("color:#aeb8c6; font-size:9pt;"));
-        clock = new QLabel(QStringLiteral("05:00.0"), clocksGroup);
-        clock->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        clock->setStyleSheet(QStringLiteral(
-            "color:#f1f3f6; font-size:19pt; font-weight:650;"
-            " font-family:'Consolas','Cascadia Mono',monospace;"));
-        row->addWidget(dot);
-        row->addWidget(name);
-        row->addStretch();
-        row->addWidget(clock);
-        clocksLayout->addLayout(row);
+    auto* telemetry=new QGroupBox(QStringLiteral("Engine telemetry"),sidebar);
+    auto* telemetryLayout=new QVBoxLayout(telemetry);
+    telemetryLayout->setContentsMargins(10,13,10,8); telemetryLayout->setSpacing(5);
+    auto addTelemetry=[telemetry,telemetryLayout](const QString& side,QLabel*& info) {
+        auto* row=new QHBoxLayout;
+        auto* label=new QLabel(side,telemetry); label->setFixedWidth(48);
+        label->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:700;"));
+        info=new QLabel(QStringLiteral("Waiting for match"),telemetry); info->setWordWrap(true);
+        info->setMinimumHeight(32); info->setStyleSheet(QStringLiteral("color:#c9d1d9;font-size:8pt;"));
+        row->addWidget(label); row->addWidget(info,1); telemetryLayout->addLayout(row);
     };
-    makeClockRow(QStringLiteral("WHITE"), whiteClockLabel_, QStringLiteral("#e9e5da"));
-    makeClockRow(QStringLiteral("BLACK"), blackClockLabel_, QStringLiteral("#8995a4"));
-    clocksGroup->setMinimumHeight(128);
-    rightColumn->addWidget(clocksGroup);
+    addTelemetry(QStringLiteral("WHITE"),whiteInfoLabel_);
+    auto* separator=new QFrame(telemetry); separator->setFrameShape(QFrame::HLine);
+    separator->setStyleSheet(QStringLiteral("color:#30363d;")); telemetryLayout->addWidget(separator);
+    addTelemetry(QStringLiteral("BLACK"),blackInfoLabel_);
+    sideLayout->addWidget(telemetry);
 
-    auto* enginesGroup = new QGroupBox(QStringLiteral("Engine telemetry"), central);
-    auto* enginesLayout = new QVBoxLayout(enginesGroup);
-    enginesLayout->setSpacing(10);
-    auto* whiteEngineTitle = new QLabel(QStringLiteral("WHITE  ·  ENGINE"), enginesGroup);
-    whiteEngineTitle->setStyleSheet(QStringLiteral("color:#aeb8c6; font-size:8pt; font-weight:700;"));
-    whiteInfoLabel_ = new QLabel(QStringLiteral("Waiting for match"), enginesGroup);
-    whiteInfoLabel_->setWordWrap(true);
-    whiteInfoLabel_->setStyleSheet(QStringLiteral("color:#dce2e9; font-size:9pt;"));
-    auto* separator = new QWidget(enginesGroup);
-    separator->setFixedHeight(1);
-    separator->setStyleSheet(QStringLiteral("background:#35404d;"));
-    auto* blackEngineTitle = new QLabel(QStringLiteral("BLACK  ·  ENGINE"), enginesGroup);
-    blackEngineTitle->setStyleSheet(QStringLiteral("color:#aeb8c6; font-size:8pt; font-weight:700;"));
-    blackInfoLabel_ = new QLabel(QStringLiteral("Waiting for match"), enginesGroup);
-    blackInfoLabel_->setWordWrap(true);
-    blackInfoLabel_->setStyleSheet(QStringLiteral("color:#dce2e9; font-size:9pt;"));
-    enginesLayout->addWidget(whiteEngineTitle);
-    enginesLayout->addWidget(whiteInfoLabel_);
-    enginesLayout->addWidget(separator);
-    enginesLayout->addWidget(blackEngineTitle);
-    enginesLayout->addWidget(blackInfoLabel_);
-    whiteInfoLabel_->setMinimumHeight(48);
-    blackInfoLabel_->setMinimumHeight(48);
-    enginesGroup->setMinimumHeight(174);
-    rightColumn->addWidget(enginesGroup);
+    auto* moves=new QGroupBox(QStringLiteral("Move list  ·  UCI"),sidebar);
+    auto* movesLayout=new QVBoxLayout(moves); movesLayout->setContentsMargins(8,13,8,8);
+    moveList_=new QListWidget(moves); moveList_->setAlternatingRowColors(true);
+    moveList_->setMinimumHeight(150); movesLayout->addWidget(moveList_);
+    sideLayout->addWidget(moves,1);
 
-    auto* movesGroup = new QGroupBox(QStringLiteral("Move list  ·  UCI"), central);
-    auto* movesLayout = new QVBoxLayout(movesGroup);
-    moveList_ = new QListWidget(movesGroup);
-    moveList_->setAlternatingRowColors(true);
-    moveList_->setMinimumHeight(120);
-    movesLayout->addWidget(moveList_);
-    movesGroup->setMinimumHeight(165);
-    rightColumn->addWidget(movesGroup, 1);
+    splitter->addWidget(boardColumn); splitter->addWidget(sidebar);
+    splitter->setStretchFactor(0,1); splitter->setStretchFactor(1,0);
+    splitter->setSizes({900,420});
 
-    statusLabel_ = new QLabel(QStringLiteral("Select an engine for each side, then start a match."), central);
-    statusLabel_->setWordWrap(true);
-    statusLabel_->setStyleSheet(QStringLiteral(
-        "QLabel { color:#aeb8c6; background:#202630; border:1px solid #303946;"
-        " border-radius:7px; padding:9px 12px; }"));
+    statusLabel_=new QLabel(QStringLiteral("Choose an engine for each side, then start a match."),this);
+    statusLabel_->setWordWrap(false); statusLabel_->setFixedHeight(32);
+    statusLabel_->setStyleSheet(QStringLiteral("color:#c9d1d9;background:#161b22;border:1px solid #30363d;border-radius:5px;padding:4px 10px;"));
     root->addWidget(statusLabel_);
 
-
     renderBoard("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
-
-    connect(startButton_, &QPushButton::clicked, this, &MatchSessionWidget::startMatch);
-    connect(stopButton_, &QPushButton::clicked, this, &MatchSessionWidget::stopMatch);
-
-    displayTimer_ = new QTimer(this);
-    displayTimer_->setInterval(50);
-    connect(displayTimer_, &QTimer::timeout, this, &MatchSessionWidget::refreshClocks);
+    updatePlayerStrips(match::Side::White);
+    const auto initial=selectedTimeControl();
+    if(initial.whiteInitialMs) {
+        const auto preview=formatClock(initial.whiteInitialMs);
+        whiteClockLabel_->setText(preview); blackClockLabel_->setText(preview);
+    }
+    connect(timeControlBox_,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int) {
+        if(controller_ && controller_->state()==match::MatchState::Running) return;
+        const auto control=selectedTimeControl();
+        if(control.whiteInitialMs) {
+            const auto preview=formatClock(control.whiteInitialMs);
+            whiteClockLabel_->setText(preview); blackClockLabel_->setText(preview);
+        }
+    });
+    connect(startButton_,&QPushButton::clicked,this,&MatchSessionWidget::startMatch);
+    connect(stopButton_,&QPushButton::clicked,this,&MatchSessionWidget::stopMatch);
+    displayTimer_=new QTimer(this); displayTimer_->setInterval(50);
+    connect(displayTimer_,&QTimer::timeout,this,&MatchSessionWidget::refreshClocks);
 }
 
 void MatchSessionWidget::createBoard()
@@ -499,11 +422,16 @@ void MatchSessionWidget::startMatch()
     config.whiteEngine.program = whitePath;
     config.blackEngine.program = blackPath;
     config.timeControl = selectedTimeControl();
+    whitePlayerNameLabel_->setText(QStringLiteral("WHITE  ·  %1").arg(QFileInfo(whitePath).completeBaseName()));
+    blackPlayerNameLabel_->setText(QStringLiteral("BLACK  ·  %1").arg(QFileInfo(blackPath).completeBaseName()));
+    updatePlayerStrips(match::Side::White);
 
     connect(controller_, &match::EngineMatchController::stateChanged,
             this, &MatchSessionWidget::handleStateChanged);
     connect(controller_, &match::EngineMatchController::movePlayed,
-            this, [this](match::Side, const QString& move) {
+            this, [this](match::Side movedSide, const QString& move) {
+                updatePlayerStrips(movedSide == match::Side::White
+                    ? match::Side::Black : match::Side::White);
                 renderBoard(controller_->position().fen());
                 const auto count = controller_->moves().size();
                 const auto moveNumber = (count + 1) / 2;
@@ -564,6 +492,22 @@ QString MatchSessionWidget::formatClock(const std::optional<std::int64_t>& milli
         .arg(minutes, 2, 10, QLatin1Char('0'))
         .arg(seconds, 2, 10, QLatin1Char('0'))
         .arg(tenths);
+}
+
+void MatchSessionWidget::updatePlayerStrips(match::Side activeSide)
+{
+    const auto activeStyle = QStringLiteral(
+        "QFrame#playerStrip { background:#1c2b22; border:1px solid #4b8f5c; border-radius:6px; }");
+    const auto idleStyle = QStringLiteral(
+        "QFrame#playerStrip { background:#161b22; border:1px solid #30363d; border-radius:6px; }");
+    whitePlayerStrip_->setStyleSheet(activeSide == match::Side::White ? activeStyle : idleStyle);
+    blackPlayerStrip_->setStyleSheet(activeSide == match::Side::Black ? activeStyle : idleStyle);
+    whiteClockLabel_->setStyleSheet(QStringLiteral(
+        "color:%1; font-size:17pt; font-weight:700; font-family:'Consolas','Cascadia Mono',monospace;")
+        .arg(activeSide == match::Side::White ? QStringLiteral("#f0fff4") : QStringLiteral("#8b949e")));
+    blackClockLabel_->setStyleSheet(QStringLiteral(
+        "color:%1; font-size:17pt; font-weight:700; font-family:'Consolas','Cascadia Mono',monospace;")
+        .arg(activeSide == match::Side::Black ? QStringLiteral("#f0fff4") : QStringLiteral("#8b949e")));
 }
 
 void MatchSessionWidget::refreshEngineInfo(match::Side side, const uci::EngineInfo& info)

@@ -10,6 +10,7 @@ class QLineEdit;
 class QListWidget;
 class QPushButton;
 class QTimer;
+class QFrame;
 
 namespace chesslab::ui {
 
@@ -25,6 +26,7 @@ private slots:
     void startMatch();
     void stopMatch();
     void refreshClocks();
+    void updatePlayerStrips(match::Side activeSide);
     void refreshEngineInfo(match::Side side, const uci::EngineInfo& info);
 
 private:
@@ -46,6 +48,10 @@ private:
     QLabel* statusLabel_ = nullptr;
     QLabel* whiteClockLabel_ = nullptr;
     QLabel* blackClockLabel_ = nullptr;
+    QLabel* whitePlayerNameLabel_ = nullptr;
+    QLabel* blackPlayerNameLabel_ = nullptr;
+    QFrame* whitePlayerStrip_ = nullptr;
+    QFrame* blackPlayerStrip_ = nullptr;
     QLabel* whiteInfoLabel_ = nullptr;
     QLabel* blackInfoLabel_ = nullptr;
     QListWidget* moveList_ = nullptr;
