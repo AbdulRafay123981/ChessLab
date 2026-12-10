@@ -131,7 +131,7 @@ std::optional<std::int64_t> ChessClock::remainingMs(Side side, TimePoint now) co
     return std::max<std::int64_t>(0, remaining);
 }
 
-std::optional<Side> ChessClock::flaggedSide(TimePoint now) const noexcept
+std::optional<Side> ChessClock::flaggedSide(TimePoint now) noexcept
 {
     if (flaggedSide_) {
         return flaggedSide_;
@@ -140,7 +140,9 @@ std::optional<Side> ChessClock::flaggedSide(TimePoint now) const noexcept
     if ((state_ == ClockState::Running || state_ == ClockState::Paused)
         && hasClock_[index(activeSide_)]
         && remainingMs(activeSide_, now).value_or(1) == 0) {
-        return activeSide_;
+        flaggedSide_ = activeSide_;
+        state_ = ClockState::Expired;
+        return flaggedSide_;
     }
     return std::nullopt;
 }

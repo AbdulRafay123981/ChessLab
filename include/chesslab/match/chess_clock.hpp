@@ -44,7 +44,7 @@ public:
         Side side, TimePoint now = SteadyClock::now()) const noexcept;
 
     [[nodiscard]] std::optional<Side> flaggedSide(
-        TimePoint now = SteadyClock::now()) const noexcept;
+        TimePoint now = SteadyClock::now()) noexcept;
 
 private:
     [[nodiscard]] static std::size_t index(Side side) noexcept;
