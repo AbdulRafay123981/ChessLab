@@ -34,6 +34,15 @@ target_link_libraries(chesslab_chess
         chesslab_chess_rules
 )
 
+add_library(chesslab_match
+    src/match/time_control.cpp
+    src/match/chess_clock.cpp
+)
+target_include_directories(chesslab_match
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
 add_library(chesslab_uci
     include/chesslab/uci/engine_process.hpp
     src/uci/engine_process.cpp
@@ -55,15 +64,18 @@ target_link_libraries(chesslab
     PRIVATE
         Qt6::Widgets
         chesslab_chess
+        chesslab_match
         chesslab_uci
 )
 
 if(MSVC)
     target_compile_options(chesslab_chess PRIVATE /W4 /permissive-)
+    target_compile_options(chesslab_match PRIVATE /W4 /permissive-)
     target_compile_options(chesslab_uci PRIVATE /W4 /permissive-)
     target_compile_options(chesslab PRIVATE /W4 /permissive-)
 else()
     target_compile_options(chesslab_chess PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(chesslab_match PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(chesslab_uci PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(chesslab PRIVATE -Wall -Wextra -Wpedantic)
 endif()
@@ -78,6 +90,14 @@ if(BUILD_TESTING)
             chesslab_chess
     )
 
+    add_executable(chesslab_match_tests
+        tests/match/chess_clock_tests.cpp
+    )
+    target_link_libraries(chesslab_match_tests
+        PRIVATE
+            chesslab_match
+    )
+
     add_executable(chesslab_uci_tests
         tests/uci/protocol_tests.cpp
         src/uci/protocol.cpp
@@ -89,12 +109,15 @@ if(BUILD_TESTING)
 
     if(MSVC)
         target_compile_options(chesslab_chess_tests PRIVATE /W4 /permissive-)
+        target_compile_options(chesslab_match_tests PRIVATE /W4 /permissive-)
         target_compile_options(chesslab_uci_tests PRIVATE /W4 /permissive-)
     else()
         target_compile_options(chesslab_chess_tests PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(chesslab_match_tests PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(chesslab_uci_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
 
     add_test(NAME chesslab_chess_tests COMMAND chesslab_chess_tests)
+    add_test(NAME chesslab_match_tests COMMAND chesslab_match_tests)
     add_test(NAME chesslab_uci_tests COMMAND chesslab_uci_tests)
 endif()

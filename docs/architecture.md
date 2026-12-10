@@ -52,6 +52,24 @@ returned best moves against its current position before applying them. The
 engine's advertised `UCI_Chess960` option must be configured by the future
 engine/match controller before Chess960 play.
 
+## Match clocks
+
+The match clock is a Qt-independent domain component. `TimeControl` models
+separate white and black starting times, Fischer increments, Bronstein delays
+and unlimited clocks. Invalid negative durations and inconsistent bonus
+settings are rejected.
+
+`ChessClock` uses `std::chrono::steady_clock` and accepts explicit time
+points for deterministic tests. Its authoritative timing is independent of
+GUI refresh frequency. It supports start, pause, resume, stop, turn completion,
+remaining-time queries and flag fall. A Bronstein delay is applied once per
+move; pausing and resuming does not reset the delay budget for that move.
+
+Clock rules remain independent of UCI search limits. The match controller will
+translate clock snapshots into UCI `wtime`, `btime`, `winc` and `binc`
+values. Depth-limited and node-limited searches remain separate experimental
+conditions, not substitutes for clock-based time controls.
+
 ## Proposed subsystem boundaries
 
 ### 1. Application and user interface
@@ -67,18 +85,11 @@ responsible for legal move handling, check and game-ending conditions, FEN
 handling, and variant-specific rules. The third-party library is isolated behind
 the application-owned Position API.
 
-### 3. Match controller and clocks
+### 3. Match controller
 
 The match controller coordinates two engine participants, the current position,
-move validation, match state and game termination.
-
-Clock rules must be independent of engine search limits and UI rendering.
-Clock measurements should use a monotonic high-resolution clock. The time
-control model must represent millisecond precision, increments, delays,
-asymmetric starting times and unlimited time.
-
-Depth-limited and node-limited engine searches are separate experimental
-conditions, not substitutes for clock-based time controls.
+move validation, match state and game termination. It consumes the independent
+clock component and UCI process layer.
 
 ### 4. Analysis
 
@@ -113,6 +124,6 @@ decided before implementation.
 2. Select and validate the chess rules representation and library strategy.
 3. Implement and test position, move and variant handling.
 4. Build the UCI process and protocol layer.
-5. Implement the match controller and precise time controls.
+5. Implement precise clocks and engine match coordination.
 6. Build the dedicated engine-match interface.
 7. Add PGN/FEN workflows, persistence and manual analysis.
