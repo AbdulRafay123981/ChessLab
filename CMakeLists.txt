@@ -75,6 +75,8 @@ target_link_libraries(chesslab_match_controller
 
 add_executable(chesslab
     src/main.cpp
+    include/chesslab/ui/main_window.hpp
+    src/ui/main_window.cpp
 )
 target_link_libraries(chesslab
     PRIVATE

@@ -233,6 +233,11 @@ void MainWindow::renderBoard(const std::string& fen)
         return;
     }
 
+    QChar pieces[8][8];
+    for (auto& rank : pieces) {
+        std::fill(std::begin(rank), std::end(rank), QChar());
+    }
+
     for (int row = 0; row < 8; ++row) {
         int column = 0;
         for (const QChar token : ranks[row]) {
@@ -241,18 +246,18 @@ void MainWindow::renderBoard(const std::string& fen)
                 continue;
             }
             if (column >= 8) break;
-            auto* square = boardSquares_[row][column];
-            square->setText(pieceGlyph(token));
-            const bool light = ((row + column) % 2) == 0;
-            square->setStyleSheet(light
-                ? QStringLiteral("background:#F0D9B5;color:#202020;border:0;")
-                : QStringLiteral("background:#B58863;color:#202020;border:0;"));
-            ++column;
+            pieces[row][column++] = token;
         }
-        while (column < 8) {
-            auto* square = boardSquares_[row][column++];
-            square->clear();
-            const bool light = ((row + column - 1) % 2) == 0;
+        if (column != 8) {
+            return;
+        }
+    }
+
+    for (int row = 0; row < 8; ++row) {
+        for (int column = 0; column < 8; ++column) {
+            auto* square = boardSquares_[row][column];
+            square->setText(pieceGlyph(pieces[row][column]));
+            const bool light = ((row + column) % 2) == 0;
             square->setStyleSheet(light
                 ? QStringLiteral("background:#F0D9B5;color:#202020;border:0;")
                 : QStringLiteral("background:#B58863;color:#202020;border:0;"));
