@@ -71,7 +71,6 @@ target_link_libraries(chesslab_match_controller
         chesslab_chess
         chesslab_match
         chesslab_uci
-        chesslab_match_controller
 )
 
 add_executable(chesslab
@@ -83,6 +82,7 @@ target_link_libraries(chesslab
         chesslab_chess
         chesslab_match
         chesslab_uci
+        chesslab_match_controller
 )
 
 if(MSVC)
