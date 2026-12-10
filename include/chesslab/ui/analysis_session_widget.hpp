@@ -33,6 +33,7 @@ private:
     QLineEdit* fenInput_ = nullptr;
     QSpinBox* depthInput_ = nullptr;
     QSpinBox* multiPvInput_ = nullptr;
+    QPushButton* loadPositionButton_ = nullptr;
     QPushButton* analyseButton_ = nullptr;
     QPushButton* stopButton_ = nullptr;
     QLabel* engineName_ = nullptr;

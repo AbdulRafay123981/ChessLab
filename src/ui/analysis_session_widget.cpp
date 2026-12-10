@@ -165,11 +165,11 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     auto* fenLayout = new QVBoxLayout(fenGroup);
     fenInput_ = new QLineEdit(fenGroup);
     fenInput_->setText(QStringLiteral("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"));
-    auto* loadButton = new QPushButton(QStringLiteral("Load position"), fenGroup);
+    loadPositionButton_ = new QPushButton(QStringLiteral("Load position"), fenGroup);
     fenLayout->addWidget(fenInput_);
-    fenLayout->addWidget(loadButton);
+    fenLayout->addWidget(loadPositionButton_);
     boardColumn->addWidget(fenGroup);
-    connect(loadButton, &QPushButton::clicked, this, &AnalysisSessionWidget::loadPosition);
+    connect(loadPositionButton_, &QPushButton::clicked, this, &AnalysisSessionWidget::loadPosition);
 
     auto* side = new QVBoxLayout;
     side->setSpacing(10);
@@ -344,6 +344,8 @@ void AnalysisSessionWidget::setBusy(bool busy)
     analyseButton_->setEnabled(!busy);
     stopButton_->setEnabled(busy);
     enginePath_->setEnabled(!busy);
+    fenInput_->setEnabled(!busy);
+    loadPositionButton_->setEnabled(!busy);
     depthInput_->setEnabled(!busy);
     multiPvInput_->setEnabled(!busy);
 }
