@@ -12,6 +12,27 @@ enum class Variant {
     Chess960
 };
 
+enum class GameOutcome {
+    Ongoing,
+    WhiteWins,
+    BlackWins,
+    Draw
+};
+
+enum class GameEndReason {
+    None,
+    Checkmate,
+    Stalemate,
+    InsufficientMaterial,
+    FiftyMoveRule,
+    ThreefoldRepetition
+};
+
+struct GameStatus {
+    GameOutcome outcome = GameOutcome::Ongoing;
+    GameEndReason reason = GameEndReason::None;
+};
+
 // Application-owned boundary around the third-party chess rules library.
 // UI and engine code should depend on this type, not on the library's API.
 class Position {
@@ -37,6 +58,7 @@ public:
     bool playUci(std::string_view move);
 
     [[nodiscard]] bool whiteToMove() const noexcept;
+    [[nodiscard]] GameStatus gameStatus() const noexcept;
 
 private:
     class Impl;

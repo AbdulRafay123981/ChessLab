@@ -116,4 +116,30 @@ bool Position::whiteToMove() const noexcept
     return impl_->board.sideToMove() == ::chess::Color::WHITE;
 }
 
+GameStatus Position::gameStatus() const noexcept
+{
+    const auto [reason, result] = impl_->board.isGameOver();
+
+    switch (reason) {
+    case ::chess::GameResultReason::CHECKMATE:
+        return {
+            whiteToMove() ? GameOutcome::BlackWins : GameOutcome::WhiteWins,
+            GameEndReason::Checkmate
+        };
+    case ::chess::GameResultReason::STALEMATE:
+        return {GameOutcome::Draw, GameEndReason::Stalemate};
+    case ::chess::GameResultReason::INSUFFICIENT_MATERIAL:
+        return {GameOutcome::Draw, GameEndReason::InsufficientMaterial};
+    case ::chess::GameResultReason::FIFTY_MOVE_RULE:
+        return {GameOutcome::Draw, GameEndReason::FiftyMoveRule};
+    case ::chess::GameResultReason::THREEFOLD_REPETITION:
+        return {GameOutcome::Draw, GameEndReason::ThreefoldRepetition};
+    case ::chess::GameResultReason::NONE:
+        break;
+    }
+
+    (void)result;
+    return {};
+}
+
 } // namespace chesslab::chess

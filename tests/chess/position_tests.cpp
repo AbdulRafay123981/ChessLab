@@ -10,7 +10,7 @@ namespace {
 void require(bool condition, const char* message)
 {
     if (!condition) {
-        std::cerr << "FAILED: " << message << '\n';
+        std::cerr << "FAILED: " << message << '\\n';
         std::exit(EXIT_FAILURE);
     }
 }
@@ -28,6 +28,8 @@ void testStandardStartingPosition()
     require(!position.whiteToMove(), "Black is to move after 1. e4");
     require(position.fen().find(" b ") != std::string::npos,
             "FEN records Black to move after 1. e4");
+    require(position.gameStatus().outcome == chesslab::chess::GameOutcome::Ongoing,
+            "ordinary opening position is not terminal");
 }
 
 void testFailedFenLoadIsTransactional()
@@ -63,6 +65,64 @@ void testChess960XfenAndCastlingNotation()
             "Chess960 castling move can be applied");
 }
 
+void testCheckmateAndStalemate()
+{
+    using chesslab::chess::GameEndReason;
+    using chesslab::chess::GameOutcome;
+    using chesslab::chess::Position;
+
+    Position checkmate;
+    require(checkmate.loadFen(
+                "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3"),
+            "checkmate FEN loads");
+    const auto mateStatus = checkmate.gameStatus();
+    require(mateStatus.reason == GameEndReason::Checkmate,
+            "checkmate is identified");
+    require(mateStatus.outcome == GameOutcome::BlackWins,
+            "side delivering checkmate is identified as winner");
+
+    Position stalemate;
+    require(stalemate.loadFen("7k/5K2/6Q1/8/8/8/8/8 b - - 0 1"),
+            "stalemate FEN loads");
+    const auto staleStatus = stalemate.gameStatus();
+    require(staleStatus.reason == GameEndReason::Stalemate,
+            "stalemate is identified");
+    require(staleStatus.outcome == GameOutcome::Draw,
+            "stalemate is a draw");
+}
+
+void testDrawRules()
+{
+    using chesslab::chess::GameEndReason;
+    using chesslab::chess::GameOutcome;
+    using chesslab::chess::Position;
+
+    Position insufficient;
+    require(insufficient.loadFen("8/8/8/8/8/8/4k3/7K w - - 0 1"),
+            "bare-kings FEN loads");
+    require(insufficient.gameStatus().reason == GameEndReason::InsufficientMaterial,
+            "insufficient material is identified");
+
+    Position fiftyMove;
+    require(fiftyMove.loadFen("8/8/8/8/8/8/4k3/7K w - - 100 1"),
+            "fifty-move FEN loads");
+    require(fiftyMove.gameStatus().reason == GameEndReason::FiftyMoveRule,
+            "fifty-move rule is identified");
+
+    Position repetition;
+    const char* cycle[] = {"g1f3", "g8f6", "f3g1", "f6g8"};
+    for (int repeat = 0; repeat < 2; ++repeat) {
+        for (const auto* move : cycle) {
+            require(repetition.playUci(move), "knight repetition move is legal");
+        }
+    }
+    const auto repetitionStatus = repetition.gameStatus();
+    require(repetitionStatus.reason == GameEndReason::ThreefoldRepetition,
+            "threefold repetition is identified from move history");
+    require(repetitionStatus.outcome == GameOutcome::Draw,
+            "threefold repetition is a draw");
+}
+
 } // namespace
 
 int main()
@@ -70,7 +130,9 @@ int main()
     testStandardStartingPosition();
     testFailedFenLoadIsTransactional();
     testChess960XfenAndCastlingNotation();
+    testCheckmateAndStalemate();
+    testDrawRules();
 
-    std::cout << "All ChessLab chess-domain tests passed.\n";
+    std::cout << "All ChessLab chess-domain tests passed.\\n";
     return EXIT_SUCCESS;
 }
