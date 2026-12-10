@@ -1,15 +1,8 @@
 #pragma once
 
-#include "chesslab/match/engine_match_controller.hpp"
-
 #include <QMainWindow>
 
-class QComboBox;
-class QLabel;
-class QLineEdit;
-class QListWidget;
-class QPushButton;
-class QTimer;
+class QTabWidget;
 
 namespace chesslab::ui {
 
@@ -19,39 +12,13 @@ class MainWindow final : public QMainWindow {
 public:
     explicit MainWindow(QWidget* parent = nullptr);
 
-private slots:
-    void chooseWhiteEngine();
-    void chooseBlackEngine();
-    void startMatch();
-    void stopMatch();
-    void refreshClocks();
-    void refreshEngineInfo(match::Side side, const uci::EngineInfo& info);
-
 private:
-    void createBoard();
-    void renderBoard(const std::string& fen);
-    void setMatchControlsEnabled(bool enabled);
-    void handleStateChanged(match::MatchState state);
-    void handleMatchFinished(const match::MatchResult& result);
-    void handleError(const QString& message);
-    [[nodiscard]] match::TimeControl selectedTimeControl() const;
-    [[nodiscard]] static QString formatClock(
-        const std::optional<std::int64_t>& milliseconds);
+    void addMatchTab();
+    void addAnalysisTab();
 
-    QLineEdit* whiteEnginePath_ = nullptr;
-    QLineEdit* blackEnginePath_ = nullptr;
-    QComboBox* timeControlBox_ = nullptr;
-    QPushButton* startButton_ = nullptr;
-    QPushButton* stopButton_ = nullptr;
-    QLabel* statusLabel_ = nullptr;
-    QLabel* whiteClockLabel_ = nullptr;
-    QLabel* blackClockLabel_ = nullptr;
-    QLabel* whiteInfoLabel_ = nullptr;
-    QLabel* blackInfoLabel_ = nullptr;
-    QListWidget* moveList_ = nullptr;
-    QLabel* boardSquares_[8][8]{};
-    QTimer* displayTimer_ = nullptr;
-    match::EngineMatchController* controller_ = nullptr;
+    QTabWidget* tabs_ = nullptr;
+    int matchNumber_ = 0;
+    int analysisNumber_ = 0;
 };
 
 } // namespace chesslab::ui
