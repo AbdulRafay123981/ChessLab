@@ -91,13 +91,26 @@ if(MSVC)
     target_compile_options(chesslab_uci PRIVATE /W4 /permissive-)
     target_compile_options(chesslab_match_controller PRIVATE /W4 /permissive-)
     target_compile_options(chesslab PRIVATE /W4 /permissive-)
+    target_compile_options(chesslab_uci_smoke PRIVATE /W4 /permissive-)
 else()
     target_compile_options(chesslab_chess PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(chesslab_match PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(chesslab_uci PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(chesslab_match_controller PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(chesslab PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(chesslab_uci_smoke PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+
+# Optional real-engine compatibility check. Run it with a path to any UCI engine.
+add_executable(chesslab_uci_smoke
+    tests/uci/engine_smoke.cpp
+)
+target_link_libraries(chesslab_uci_smoke
+    PRIVATE
+        Qt6::Core
+        chesslab_uci
+)
 
 include(CTest)
 if(BUILD_TESTING)
