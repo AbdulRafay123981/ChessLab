@@ -1,0 +1,16 @@
+<!DOCTYPE RCC><RCC version="1.0">
+<qresource prefix="/pieces/cburnett">
+  <file alias="wK.svg">../assets/pieces/cburnett/wK.svg</file>
+  <file alias="wQ.svg">../assets/pieces/cburnett/wQ.svg</file>
+  <file alias="wR.svg">../assets/pieces/cburnett/wR.svg</file>
+  <file alias="wB.svg">../assets/pieces/cburnett/wB.svg</file>
+  <file alias="wN.svg">../assets/pieces/cburnett/wN.svg</file>
+  <file alias="wP.svg">../assets/pieces/cburnett/wP.svg</file>
+  <file alias="bK.svg">../assets/pieces/cburnett/bK.svg</file>
+  <file alias="bQ.svg">../assets/pieces/cburnett/bQ.svg</file>
+  <file alias="bR.svg">../assets/pieces/cburnett/bR.svg</file>
+  <file alias="bB.svg">../assets/pieces/cburnett/bB.svg</file>
+  <file alias="bN.svg">../assets/pieces/cburnett/bN.svg</file>
+  <file alias="bP.svg">../assets/pieces/cburnett/bP.svg</file>
+</qresource>
+</RCC>

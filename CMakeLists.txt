@@ -14,7 +14,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.2 REQUIRED COMPONENTS Core Widgets)
+find_package(Qt6 6.2 REQUIRED COMPONENTS Core Widgets Svg)
 
 add_library(chesslab_chess_rules INTERFACE)
 target_include_directories(chesslab_chess_rules
@@ -77,10 +77,12 @@ add_executable(chesslab
     src/main.cpp
     include/chesslab/ui/main_window.hpp
     src/ui/main_window.cpp
+    resources/chesslab.qrc
 )
 target_link_libraries(chesslab
     PRIVATE
         Qt6::Widgets
+        Qt6::Svg
         chesslab_chess
         chesslab_match
         chesslab_uci

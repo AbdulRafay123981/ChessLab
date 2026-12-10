@@ -15,6 +15,9 @@
 #include <QPainterPath>
 #include <QPixmap>
 #include <QPushButton>
+#include <QResizeEvent>
+#include <QSvgRenderer>
+#include <QHash>
 #include <QSizePolicy>
 #include <QStringList>
 #include <QTimer>
@@ -29,150 +32,52 @@ namespace {
 
 QPixmap drawPiece(QChar piece)
 {
-    QPixmap pixmap(128, 128);
+    QString key;
+    key += piece.isUpper() ? QLatin1Char('w') : QLatin1Char('b');
+    key += piece.toUpper();
+
+    static QHash<QString, QPixmap> cache;
+    const auto cached = cache.constFind(key);
+    if (cached != cache.cend()) return cached.value();
+
+    QSvgRenderer renderer(QStringLiteral(":/pieces/cburnett/%1.svg").arg(key));
+    if (!renderer.isValid()) return {};
+
+    QPixmap pixmap(256, 256);
     pixmap.fill(Qt::transparent);
-
-    const bool white = piece.isUpper();
-    const QChar type = piece.toLower();
-    const QColor fill = white ? QColor(QStringLiteral("#f4f0e6"))
-                              : QColor(QStringLiteral("#303944"));
-    const QColor edge = white ? QColor(QStringLiteral("#777b80"))
-                              : QColor(QStringLiteral("#111820"));
-    const QColor highlight = white ? QColor(QStringLiteral("#ffffff"))
-                                   : QColor(QStringLiteral("#596572"));
-
     QPainter painter(&pixmap);
     painter.setRenderHint(QPainter::Antialiasing);
-
-    QPen outline(edge, 3.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
-    painter.setPen(outline);
-    painter.setBrush(fill);
-
-    auto base = [&] {
-        QPainterPath path;
-        path.moveTo(28, 103);
-        path.quadTo(23, 101, 25, 96);
-        path.lineTo(31, 91);
-        path.lineTo(97, 91);
-        path.lineTo(103, 96);
-        path.quadTo(105, 101, 100, 103);
-        path.closeSubpath();
-        painter.drawPath(path);
-        painter.drawLine(34, 108, 94, 108);
-        painter.setPen(QPen(highlight, 2));
-        painter.drawLine(35, 96, 92, 96);
-        painter.setPen(outline);
-    };
-
-    base();
-
-    if (type == QLatin1Char('p')) {
-        painter.drawEllipse(QRectF(44, 16, 40, 40));
-        QPainterPath body;
-        body.moveTo(48, 54);
-        body.cubicTo(49, 67, 39, 78, 35, 91);
-        body.lineTo(93, 91);
-        body.cubicTo(89, 78, 79, 67, 80, 54);
-        body.closeSubpath();
-        painter.drawPath(body);
-        painter.setPen(QPen(highlight, 2.2));
-        painter.drawArc(QRectF(49, 20, 28, 28), 35 * 16, 115 * 16);
-    } else if (type == QLatin1Char('r')) {
-        QPainterPath body;
-        body.moveTo(34, 90);
-        body.lineTo(39, 39);
-        body.lineTo(34, 39);
-        body.lineTo(34, 20);
-        body.lineTo(47, 20);
-        body.lineTo(47, 30);
-        body.lineTo(57, 30);
-        body.lineTo(57, 20);
-        body.lineTo(71, 20);
-        body.lineTo(71, 30);
-        body.lineTo(81, 30);
-        body.lineTo(81, 20);
-        body.lineTo(94, 20);
-        body.lineTo(94, 39);
-        body.lineTo(89, 39);
-        body.lineTo(94, 90);
-        body.closeSubpath();
-        painter.drawPath(body);
-        painter.setPen(QPen(highlight, 2));
-        painter.drawLine(42, 46, 86, 46);
-        painter.drawLine(40, 83, 88, 83);
-    } else if (type == QLatin1Char('n')) {
-        QPainterPath horse;
-        horse.moveTo(34, 91);
-        horse.lineTo(40, 72);
-        horse.cubicTo(34, 59, 39, 44, 50, 35);
-        horse.lineTo(45, 21);
-        horse.lineTo(63, 29);
-        horse.cubicTo(78, 27, 91, 39, 91, 55);
-        horse.lineTo(84, 66);
-        horse.lineTo(91, 91);
-        horse.closeSubpath();
-        painter.drawPath(horse);
-        painter.setBrush(edge);
-        painter.drawEllipse(QRectF(68, 39, 5, 5));
-        painter.setBrush(Qt::NoBrush);
-        painter.setPen(QPen(highlight, 2));
-        painter.drawLine(49, 52, 62, 57);
-        painter.drawLine(42, 82, 83, 82);
-    } else if (type == QLatin1Char('b')) {
-        QPainterPath body;
-        body.moveTo(35, 91);
-        body.cubicTo(42, 76, 48, 68, 47, 56);
-        body.cubicTo(33, 42, 44, 25, 64, 18);
-        body.cubicTo(84, 25, 95, 42, 81, 56);
-        body.cubicTo(80, 68, 86, 76, 93, 91);
-        body.closeSubpath();
-        painter.drawPath(body);
-        painter.setPen(QPen(edge, 4));
-        painter.drawLine(53, 31, 75, 52);
-        painter.setPen(QPen(highlight, 2));
-        painter.drawArc(QRectF(47, 59, 34, 24), 15 * 16, 150 * 16);
-    } else if (type == QLatin1Char('q')) {
-        QPainterPath body;
-        body.moveTo(34, 91);
-        body.cubicTo(43, 74, 45, 62, 47, 48);
-        body.lineTo(81, 48);
-        body.cubicTo(83, 62, 85, 74, 94, 91);
-        body.closeSubpath();
-        painter.drawPath(body);
-        painter.setBrush(fill);
-        painter.drawEllipse(QRectF(25, 24, 15, 15));
-        painter.drawEllipse(QRectF(48, 12, 15, 15));
-        painter.drawEllipse(QRectF(72, 24, 15, 15));
-        painter.drawEllipse(QRectF(92, 19, 13, 13));
-        QPainterPath crown;
-        crown.moveTo(31, 31);
-        crown.lineTo(49, 48);
-        crown.lineTo(57, 25);
-        crown.lineTo(65, 48);
-        crown.lineTo(97, 27);
-        crown.lineTo(83, 57);
-        crown.lineTo(43, 57);
-        crown.closeSubpath();
-        painter.drawPath(crown);
-        painter.setPen(QPen(highlight, 2));
-        painter.drawLine(43, 68, 85, 68);
-    } else if (type == QLatin1Char('k')) {
-        QPainterPath body;
-        body.moveTo(35, 91);
-        body.cubicTo(42, 75, 47, 65, 48, 51);
-        body.lineTo(80, 51);
-        body.cubicTo(81, 65, 86, 75, 93, 91);
-        body.closeSubpath();
-        painter.drawPath(body);
-        painter.setPen(QPen(edge, 5, Qt::SolidLine, Qt::RoundCap));
-        painter.drawLine(64, 8, 64, 39);
-        painter.drawLine(49, 20, 79, 20);
-        painter.setPen(QPen(highlight, 2));
-        painter.drawLine(45, 73, 83, 73);
-    }
-
+    renderer.render(&painter, QRectF(8, 8, 240, 240));
+    cache.insert(key, pixmap);
     return pixmap;
 }
+
+class SquareBoardHost final : public QWidget
+{
+public:
+    explicit SquareBoardHost(QWidget* parent = nullptr)
+        : QWidget(parent), surface_(new QWidget(this))
+    {
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        setMinimumSize(420, 420);
+    }
+
+    QWidget* surface() const { return surface_; }
+
+protected:
+    void resizeEvent(QResizeEvent* event) override
+    {
+        QWidget::resizeEvent(event);
+        const QSize area = event->size();
+        const int side = std::min(area.width(), area.height());
+        surface_->setGeometry((area.width() - side) / 2,
+                              (area.height() - side) / 2,
+                              side, side);
+    }
+
+private:
+    QWidget* surface_;
+};
 
 QString scoreText(const uci::EngineInfo& info)
 {
@@ -317,14 +222,17 @@ MainWindow::MainWindow(QWidget* parent)
     boardColumn->addLayout(boardTop);
 
     createBoard();
-    auto* boardContainer = new QWidget(central);
+    auto* boardHost = new SquareBoardHost(central);
+    auto* boardContainer = boardHost->surface();
     boardContainer->setObjectName(QStringLiteral("boardFrame"));
     boardContainer->setStyleSheet(QStringLiteral(
         "QWidget#boardFrame { background:#11161d; border:1px solid #303946;"
-        " border-radius:8px; padding:7px; }"));
+        " border-radius:8px; }"));
     auto* boardLayout = new QGridLayout(boardContainer);
     boardLayout->setSpacing(0);
-    boardLayout->setContentsMargins(7, 7, 7, 7);
+    boardLayout->setContentsMargins(9, 9, 9, 9);
+    boardLayout->setColumnMinimumWidth(8, 22);
+    boardLayout->setRowMinimumHeight(8, 22);
     for (int row = 0; row < 8; ++row) {
         boardLayout->setRowStretch(row, 1);
         boardLayout->setColumnStretch(row, 1);
@@ -343,7 +251,7 @@ MainWindow::MainWindow(QWidget* parent)
     }
     boardLayout->setColumnStretch(8, 0);
     boardLayout->setRowStretch(8, 0);
-    boardColumn->addWidget(boardContainer, 1);
+    boardColumn->addWidget(boardHost, 1);
 
     auto* boardFooter = new QLabel(QStringLiteral("White at bottom  ·  Coordinates shown from White's perspective"), central);
     boardFooter->setStyleSheet(QStringLiteral("color:#7f8b9b; font-size:8pt;"));

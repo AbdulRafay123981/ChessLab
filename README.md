@@ -7,7 +7,7 @@ Chess and Chess960.
 
 **Early development.** The chess rules, UCI process layer, match clock,
 engine-match controller, initial match interface and automated tests are in
-place. The current interface includes a dark theme, custom-drawn chess pieces,
+place. The current interface includes a dark theme, the classic Cburnett chess pieces,
 board coordinates, match clocks, engine telemetry and a move list.
 
 ## Planned direction
@@ -60,3 +60,8 @@ iteration. Chess960 selection, configurable engine options, pause/resume,
 interactive board moves, PGN import/export and the separate manual-analysis
 workspace remain future work. The visual layout and piece artwork will be
 refined based on testing on Windows.
+
+
+### Third-party artwork
+
+ChessLab includes the Cburnett chess piece set by Colin M. L. Burnett, used under the BSD 3-Clause license. The artwork source and full notice are included in `assets/pieces/cburnett/LICENSE.txt`.
