@@ -27,7 +27,8 @@ MainWindow::MainWindow(QWidget* parent)
     tabs_->setDocumentMode(true);
     tabs_->tabBar()->setExpanding(false);
     tabs_->setStyleSheet(QStringLiteral(R"(
-        QTabWidget { background:#0f141b; }\n        QTabWidget::pane { border: 1px solid #2a3340; background: #0f141b; }
+        QTabWidget { background:#0f141b; }
+        QTabWidget::pane { border: 1px solid #2a3340; background: #0f141b; }
         QTabBar::tab {
             background: #161d27; color: #9aa4b2;
             border: 1px solid #303946; border-bottom: 0;

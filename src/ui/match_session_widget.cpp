@@ -138,7 +138,8 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
         QLineEdit,QComboBox,QListWidget { background:#0d1117; color:#e6edf3; border:1px solid #30363d;
                     border-radius:6px; padding:5px 8px; selection-background-color:#315b42; }
         QLineEdit:focus,QComboBox:focus { border:1px solid #6eaa7a; }
-        QComboBox::drop-down { border:0; width:22px; }
+        QComboBox::drop-down { subcontrol-origin:border; subcontrol-position:top right; width:22px; border-left:1px solid #30363d; }
+        QComboBox::down-arrow { width:9px; height:9px; }
         QPushButton { background:#21262d; color:#e6edf3; border:1px solid #484f58;
                     border-radius:6px; padding:5px 10px; min-height:24px; font-weight:600; }
         QPushButton:hover { background:#30363d; }

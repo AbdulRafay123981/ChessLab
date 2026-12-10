@@ -100,14 +100,20 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     setAutoFillBackground(true);
     setStyleSheet(QStringLiteral(R"(
         QWidget { background:#0f141b; color:#e6eaf0; font-family:"Segoe UI"; font-size:9pt; }
-        QLabel { background:transparent; }
+        QLabel { background:transparent; border:0; }
         QFrame#analysisCard { background:#1a212c; border:1px solid #2a3340; border-radius:8px; }
         QLineEdit,QSpinBox { background:#0f141b; color:#e6eaf0; border:1px solid #394454;
             border-radius:6px; padding:5px 10px; min-height:24px; }
         QLineEdit:focus,QSpinBox:focus { border:1px solid #3da35d; }
         QSpinBox { padding-left:10px; padding-right:4px; }
-        QSpinBox::up-button,QSpinBox::down-button { width:20px; background:#1a212c; border-left:1px solid #394454; }
+        QSpinBox::up-button,QSpinBox::down-button {
+            subcontrol-origin:border; subcontrol-position:top right;
+            width:20px; background:#1a212c; border-left:1px solid #394454;
+        }
+        QSpinBox::up-button { subcontrol-position:top right; }
+        QSpinBox::down-button { subcontrol-position:bottom right; }
         QComboBox { background:#0f141b; color:#e6eaf0; border:1px solid #394454; border-radius:6px; padding:5px 10px; min-height:24px; }
+        QComboBox::drop-down { subcontrol-origin:border; subcontrol-position:top right; width:22px; border-left:1px solid #394454; }
         QComboBox QAbstractItemView { background:#1a212c; color:#e6eaf0; selection-background-color:#315b42; }
         QPushButton { background:#202a36; color:#e6eaf0; border:1px solid #394454;
             border-radius:6px; padding:5px 12px; min-height:24px; font-weight:600; }
@@ -153,7 +159,10 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
             auto* square=new QLabel(boardFrame);
             square->setAlignment(Qt::AlignCenter);
             square->setMinimumSize(0,0);
-            square->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
+            // A pixmap's size hint must never control a rank's height.
+            // Ignored policies let the grid's equal stretch factors define
+            // all 64 square geometries, whether a square is occupied or not.
+            square->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Ignored);
             square->setScaledContents(true);
             square->setMargin(2);
             boardSquares_[row][col]=square;
@@ -257,7 +266,8 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     auto* metrics=new QHBoxLayout;
     auto makeMetric=[outputCard,metrics](const QString& title,QLabel*& value) {
         auto* cell=new QFrame(outputCard);
-        cell->setStyleSheet(QStringLiteral("background:#141b24;border:1px solid #2a3340;border-radius:6px;"));
+        cell->setObjectName(QStringLiteral("statTile"));
+        cell->setStyleSheet(QStringLiteral("QFrame#statTile { background:#141b24; border:1px solid #2a3340; border-radius:6px; }"));
         auto* box=new QVBoxLayout(cell); box->setContentsMargins(9,7,9,7); box->setSpacing(2);
         auto* label=new QLabel(title,cell); label->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;"));
         value=new QLabel(QStringLiteral("—"),cell); value->setStyleSheet(QStringLiteral("font-size:12pt;font-weight:650;font-family:'Consolas','Cascadia Mono',monospace;"));
