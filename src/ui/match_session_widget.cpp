@@ -80,7 +80,7 @@ private:
 
 QString scoreText(const uci::EngineInfo& info)
 {
-    if (!info.score) return QStringLiteral("Evaluation  —");
+    if (!info.score) return QStringLiteral("—");
 
     QString score;
     if (info.score->type == uci::ScoreType::Mate) {
@@ -93,7 +93,7 @@ QString scoreText(const uci::EngineInfo& info)
     }
     if (info.score->lowerBound) score += QStringLiteral("  lowerbound");
     if (info.score->upperBound) score += QStringLiteral("  upperbound");
-    return QStringLiteral("Evaluation  ") + score;
+    return score;
 }
 
 QString pvText(const uci::EngineInfo& info)
@@ -167,7 +167,7 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
         nameLabel->setStyleSheet(QStringLiteral("color:#c9d1d9;font-weight:600;"));
         clockLabel = new QLabel(QStringLiteral("--:--.-"),frame);
         clockLabel->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
-        clockLabel->setStyleSheet(QStringLiteral("color:#e6edf3;font-size:17pt;font-weight:700;font-family:'Consolas','Cascadia Mono',monospace;"));
+        clockLabel->setStyleSheet(QStringLiteral("color:#e6edf3;font-size:15pt;font-weight:700;font-family:'Consolas','Cascadia Mono',monospace;"));
         row->addWidget(dot); row->addWidget(nameLabel,1); row->addWidget(clockLabel);
     };
     auto* blackStrip = static_cast<QFrame*>(nullptr);
@@ -190,7 +190,7 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     auto addEngineRow=[this,setupLayout,setup](const QString& side,QLineEdit*& field,
                                                QPushButton*& browse,auto callback) {
         auto* label=new QLabel(side,setup); label->setFixedWidth(48);
-        label->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:650;"));
+        label->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:400;"));
         field=new QLineEdit(setup); field->setFixedHeight(34);
         field->setPlaceholderText(QStringLiteral("Choose UCI engine…"));
         browse=new QPushButton(QStringLiteral("Browse"),setup); browse->setFixedSize(72,34);
@@ -417,7 +417,7 @@ void MatchSessionWidget::updatePlayerStrips(match::Side activeSide)
     whitePlayerStrip_->setStyleSheet(activeSide == match::Side::White ? activeStyle : idleStyle);
     blackPlayerStrip_->setStyleSheet(activeSide == match::Side::Black ? activeStyle : idleStyle);
     whiteClockLabel_->setStyleSheet(QStringLiteral(
-        "color:%1; font-size:17pt; font-weight:700; font-family:'Consolas','Cascadia Mono',monospace;")
+        "color:%1; font-size:15pt; font-weight:700; font-family:'Consolas','Cascadia Mono',monospace;")
         .arg(activeSide == match::Side::White ? QStringLiteral("#f0fff4") : QStringLiteral("#8b949e")));
     blackClockLabel_->setStyleSheet(QStringLiteral(
         "color:%1; font-size:17pt; font-weight:700; font-family:'Consolas','Cascadia Mono',monospace;")
@@ -429,7 +429,7 @@ void MatchSessionWidget::refreshEngineInfo(match::Side side, const uci::EngineIn
     QString details = scoreText(info);
     if (info.depth) details += QStringLiteral("\nDepth  %1").arg(*info.depth);
     if (info.nodes) details += QStringLiteral("    Nodes  %1").arg(*info.nodes);
-    if (info.nodesPerSecond) details += QStringLiteral("    N/s  %1").arg(*info.nodesPerSecond);
+    if (info.nodesPerSecond) details += QStringLiteral("    N/S  %1").arg(*info.nodesPerSecond);
     details += QStringLiteral("\n") + pvText(info);
     (side == match::Side::White ? whiteInfoLabel_ : blackInfoLabel_)->setText(details);
 }
