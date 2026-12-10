@@ -118,28 +118,36 @@ bool Position::whiteToMove() const noexcept
 
 GameStatus Position::gameStatus() const noexcept
 {
-    const auto [reason, result] = impl_->board.isGameOver();
-
-    switch (reason) {
-    case ::chess::GameResultReason::CHECKMATE:
-        return {
-            whiteToMove() ? GameOutcome::BlackWins : GameOutcome::WhiteWins,
-            GameEndReason::Checkmate
-        };
-    case ::chess::GameResultReason::STALEMATE:
+    // Checkmate and stalemate take precedence over move-count draws.
+    if (!::chess::movegen::anylegalmoves(impl_->board)) {
+        if (impl_->board.inCheck()) {
+            return {
+                whiteToMove() ? GameOutcome::BlackWins : GameOutcome::WhiteWins,
+                GameEndReason::Checkmate
+            };
+        }
         return {GameOutcome::Draw, GameEndReason::Stalemate};
-    case ::chess::GameResultReason::INSUFFICIENT_MATERIAL:
-        return {GameOutcome::Draw, GameEndReason::InsufficientMaterial};
-    case ::chess::GameResultReason::FIFTY_MOVE_RULE:
-        return {GameOutcome::Draw, GameEndReason::FiftyMoveRule};
-    case ::chess::GameResultReason::THREEFOLD_REPETITION:
-        return {GameOutcome::Draw, GameEndReason::ThreefoldRepetition};
-    case ::chess::GameResultReason::NONE:
-        break;
     }
 
-    (void)result;
-    return {};
+    if (impl_->board.isInsufficientMaterial()) {
+        return {GameOutcome::Draw, GameEndReason::InsufficientMaterial};
+    }
+
+    // FIDE automatic draws: fivefold repetition or the 75-move rule.
+    if (impl_->board.isRepetition(5)) {
+        return {GameOutcome::Draw, GameEndReason::FivefoldRepetition};
+    }
+    if (impl_->board.halfMoveClock() >= 150) {
+        return {GameOutcome::Draw, GameEndReason::SeventyFiveMoveRule};
+    }
+
+    // Threefold repetition and the 50-move rule are claimable, not automatic.
+    return {
+        GameOutcome::Ongoing,
+        GameEndReason::None,
+        impl_->board.halfMoveClock() >= 100,
+        impl_->board.isRepetition(3)
+    };
 }
 
 } // namespace chesslab::chess

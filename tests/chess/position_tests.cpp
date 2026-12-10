@@ -10,7 +10,7 @@ namespace {
 void require(bool condition, const char* message)
 {
     if (!condition) {
-        std::cerr << "FAILED: " << message << '\\n';
+        std::cerr << "FAILED: " << message << '\n';
         std::exit(EXIT_FAILURE);
     }
 }
@@ -104,10 +104,19 @@ void testDrawRules()
             "insufficient material is identified");
 
     Position fiftyMove;
-    require(fiftyMove.loadFen("8/8/8/8/8/8/4k3/7K w - - 100 1"),
+    require(fiftyMove.loadFen("4k3/8/8/8/8/8/8/4K2R w - - 100 51"),
             "fifty-move FEN loads");
-    require(fiftyMove.gameStatus().reason == GameEndReason::FiftyMoveRule,
-            "fifty-move rule is identified");
+    const auto fiftyStatus = fiftyMove.gameStatus();
+    require(fiftyStatus.outcome == GameOutcome::Ongoing,
+            "fifty-move rule does not end the game automatically");
+    require(fiftyStatus.canClaimFiftyMoveRule,
+            "fifty-move draw claim is available at 100 half-moves");
+
+    Position seventyFiveMove;
+    require(seventyFiveMove.loadFen("4k3/8/8/8/8/8/8/4K2R w - - 150 76"),
+            "seventy-five-move FEN loads");
+    require(seventyFiveMove.gameStatus().reason == GameEndReason::SeventyFiveMoveRule,
+            "seventy-five-move rule is an automatic draw");
 
     Position repetition;
     const char* cycle[] = {"g1f3", "g8f6", "f3g1", "f6g8"};
@@ -116,11 +125,22 @@ void testDrawRules()
             require(repetition.playUci(move), "knight repetition move is legal");
         }
     }
-    const auto repetitionStatus = repetition.gameStatus();
-    require(repetitionStatus.reason == GameEndReason::ThreefoldRepetition,
-            "threefold repetition is identified from move history");
-    require(repetitionStatus.outcome == GameOutcome::Draw,
-            "threefold repetition is a draw");
+    const auto threefoldStatus = repetition.gameStatus();
+    require(threefoldStatus.outcome == GameOutcome::Ongoing,
+            "threefold repetition is claimable, not automatic");
+    require(threefoldStatus.canClaimThreefoldRepetition,
+            "threefold repetition claim is available");
+
+    for (int repeat = 0; repeat < 2; ++repeat) {
+        for (const auto* move : cycle) {
+            require(repetition.playUci(move), "additional repetition move is legal");
+        }
+    }
+    const auto fivefoldStatus = repetition.gameStatus();
+    require(fivefoldStatus.reason == GameEndReason::FivefoldRepetition,
+            "fivefold repetition is an automatic draw");
+    require(fivefoldStatus.outcome == GameOutcome::Draw,
+            "fivefold repetition produces a draw");
 }
 
 } // namespace
@@ -133,6 +153,6 @@ int main()
     testCheckmateAndStalemate();
     testDrawRules();
 
-    std::cout << "All ChessLab chess-domain tests passed.\\n";
+    std::cout << "All ChessLab chess-domain tests passed.\n";
     return EXIT_SUCCESS;
 }

@@ -24,13 +24,15 @@ enum class GameEndReason {
     Checkmate,
     Stalemate,
     InsufficientMaterial,
-    FiftyMoveRule,
-    ThreefoldRepetition
+    SeventyFiveMoveRule,
+    FivefoldRepetition
 };
 
 struct GameStatus {
     GameOutcome outcome = GameOutcome::Ongoing;
     GameEndReason reason = GameEndReason::None;
+    bool canClaimFiftyMoveRule = false;
+    bool canClaimThreefoldRepetition = false;
 };
 
 // Application-owned boundary around the third-party chess rules library.
