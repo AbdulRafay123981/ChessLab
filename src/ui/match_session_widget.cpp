@@ -112,8 +112,8 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
         QWidget { background:#0d1117; color:#e6edf3; font-family:"Segoe UI"; font-size:9pt; }
         QLabel { background:transparent; }
         QGroupBox { background:#161b22; border:1px solid #30363d; border-radius:8px;
-                    margin-top:12px; padding:10px; font-weight:650; color:#c9d1d9; }
-        QGroupBox::title { subcontrol-origin:margin; left:10px; padding:0 5px; color:#c9d1d9; }
+                    margin-top:0px; padding:24px 10px 10px; font-weight:650; color:#c9d1d9; }
+        QGroupBox::title { subcontrol-origin:padding; subcontrol-position:top left; left:10px; top:6px; padding:0; color:#c9d1d9; }
         QLineEdit,QComboBox,QListWidget { background:#0d1117; color:#e6edf3; border:1px solid #30363d;
                     border-radius:6px; padding:5px 8px; selection-background-color:#315b42; }
         QLineEdit:focus,QComboBox:focus { border:1px solid #6eaa7a; }
@@ -127,22 +127,22 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
         QPushButton#startButton:hover { background:#2ea043; }
         QPushButton#stopButton { background:#3b1f24; border-color:#a33b46; color:#ffb4b4; }
         QPushButton#stopButton:hover { background:#57262d; }
-        QListWidget { padding:3px; }
+        QListWidget { padding:3px; background:transparent; border:0; }
         QListWidget::item { min-height:25px; padding:3px 6px; }
         QListWidget::item:alternate { background:#1b222c; }
         QScrollBar:vertical { background:transparent; width:8px; margin:2px 0; }
         QScrollBar::handle:vertical { background:#484f58; border-radius:4px; min-height:24px; }
         QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical { height:0; }
-        QSplitter::handle { background:#30363d; width:5px; }
+        QSplitter::handle { background:#30363d; width:1px; }
         QSplitter::handle:hover { background:#6eaa7a; }
     )"));
 
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(14,10,14,10);
+    root->setContentsMargins(16,10,16,10);
     root->setSpacing(7);
     auto* splitter = new QSplitter(Qt::Horizontal,this);
     splitter->setChildrenCollapsible(false);
-    splitter->setHandleWidth(5);
+    splitter->setHandleWidth(1);
     root->addWidget(splitter,1);
 
     auto* boardColumn = new QWidget(splitter);
@@ -178,9 +178,9 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     boardColumnLayout->addWidget(boardHost,1);
 
     auto* sidebar=new QWidget(splitter);
-    sidebar->setMinimumWidth(330); sidebar->setMaximumWidth(520);
+    sidebar->setMinimumWidth(420); sidebar->setMaximumWidth(560);
     auto* sideLayout=new QVBoxLayout(sidebar);
-    sideLayout->setContentsMargins(5,2,2,2); sideLayout->setSpacing(7);
+    sideLayout->setContentsMargins(0,2,0,2); sideLayout->setSpacing(12);
 
     auto* setup=new QGroupBox(QStringLiteral("Match setup"),sidebar);
     auto* setupLayout=new QVBoxLayout(setup);
