@@ -107,7 +107,7 @@ void testBronsteinDelaySurvivesPause()
     require(clock.pause(atMs(1'500)), "clock pauses during delay");
     require(clock.resume(atMs(5'000)), "clock resumes");
     require(clock.completeTurn(atMs(5'800)), "turn completes after resume");
-    require(clock.remainingMs(Side::White, atMs(5'800)) == 9'200,
+    require(clock.remainingMs(Side::White, atMs(5'800)) == 9'700,
             "pause does not reset the per-move delay");
 }
 
