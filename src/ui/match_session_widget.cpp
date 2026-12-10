@@ -253,6 +253,7 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     moveTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     moveTable_->setSelectionMode(QAbstractItemView::NoSelection);
     moveTable_->setAlternatingRowColors(true);
+    moveTable_->verticalHeader()->setDefaultSectionSize(28);
     moveTable_->setMinimumHeight(150);
     movesLayout->addWidget(moveTable_);
     sideLayout->addWidget(moves,1);

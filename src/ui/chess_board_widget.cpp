@@ -70,16 +70,16 @@ void ChessBoardWidget::paintEvent(QPaintEvent*) {
             ++col;
         }
     }
-    painter.setFont(QFont(QStringLiteral("Segoe UI"),9,QFont::DemiBold));
+    painter.setFont(QFont(QStringLiteral("Segoe UI"),10,QFont::DemiBold));
     for(int row=0;row<8;++row) {
         const bool light=((row+0)%2)==0;
-        painter.setPen(light?QColor("#52694f"):QColor("#f0f3e9"));
+        painter.setPen(light?QColor("#405b43"):QColor("#f4f6ef"));
         const QRectF square(left,top+row*cell,cell,cell);
         painter.drawText(square.adjusted(4,2,-2,-2),Qt::AlignLeft|Qt::AlignTop,QString::number(8-row));
     }
     for(int col=0;col<8;++col) {
         const bool light=((7+col)%2)==0;
-        painter.setPen(light?QColor("#52694f"):QColor("#f0f3e9"));
+        painter.setPen(light?QColor("#405b43"):QColor("#f4f6ef"));
         const QRectF square(left+col*cell,top+7*cell,cell,cell);
         painter.drawText(square.adjusted(2,2,-4,-3),Qt::AlignRight|Qt::AlignBottom,
                          QString(QChar('a'+col)));
