@@ -26,7 +26,7 @@ dependency decisions.
 
 - A C++20-capable compiler
 - CMake 3.21 or newer
-- Qt 6.2 or newer, including Widgets and Core
+- Qt 6.2 or newer, including Widgets, Core and Svg
 - A build tool such as Ninja
 
 Use a compiler toolchain compatible with the Qt build installed on your system.
