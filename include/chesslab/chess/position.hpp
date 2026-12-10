@@ -1,0 +1,46 @@
+#pragma once
+
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace chesslab::chess {
+
+enum class Variant {
+    Standard,
+    Chess960
+};
+
+// Application-owned boundary around the third-party chess rules library.
+// UI and engine code should depend on this type, not on the library's API.
+class Position {
+public:
+    Position();
+    ~Position();
+
+    Position(const Position& other);
+    Position& operator=(const Position& other);
+    Position(Position&& other) noexcept;
+    Position& operator=(Position&& other) noexcept;
+
+    // Load standard FEN or Chess960 X-FEN. On failure, the current position
+    // remains unchanged.
+    bool loadFen(std::string_view fen, Variant variant = Variant::Standard);
+
+    [[nodiscard]] std::string fen() const;
+    [[nodiscard]] Variant variant() const noexcept;
+
+    // UCI coordinate moves. Chess960 castling uses king-to-rook notation.
+    [[nodiscard]] std::vector<std::string> legalMovesUci() const;
+    [[nodiscard]] bool isLegalUci(std::string_view move) const;
+    bool playUci(std::string_view move);
+
+    [[nodiscard]] bool whiteToMove() const noexcept;
+
+private:
+    class Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+} // namespace chesslab::chess

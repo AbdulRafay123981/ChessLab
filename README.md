@@ -5,9 +5,9 @@ Chess and Chess960.
 
 ## Project status
 
-**Early foundation stage.** The repository currently contains the initial Qt
-application shell and architecture notes. Chess rules, UCI engine integration,
-engine matches and analysis workflows are not implemented yet.
+**Early development.** The Qt application shell is in place. The first chess
+domain layer now supports standard positions, Chess960 X-FEN positions, legal
+move listing and UCI move application.
 
 ## Planned direction
 
@@ -18,8 +18,8 @@ engine matches and analysis workflows are not implemented yet.
 - UCI-compatible external chess engines
 - Standard Chess and Chess960 support
 
-See [docs/architecture.md](docs/architecture.md) for the proposed subsystem
-boundaries and implementation sequence.
+See [docs/architecture.md](docs/architecture.md) for subsystem boundaries and
+dependency decisions.
 
 ## Build requirements
 
@@ -30,7 +30,7 @@ boundaries and implementation sequence.
 
 Use a compiler toolchain compatible with the Qt build installed on your system.
 
-## Configure and build
+## Configure, build and test
 
 From the repository root, configure the project with CMake. Set
 `CMAKE_PREFIX_PATH` to the Qt installation prefix if Qt is not discoverable
@@ -41,11 +41,19 @@ Example with Ninja:
 ```powershell
 cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="<path-to-Qt-installation>"
 cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
-Run the resulting `chesslab` executable from the build directory.
+Run the resulting `chesslab.exe` from the build directory on Windows.
+
+## Chess rules dependency
+
+ChessLab vendors [Disservin/chess-library](https://github.com/Disservin/chess-library)
+version 0.9.12 under its MIT license. The exact upstream commit and license are
+recorded in [third_party/chess-library](third_party/chess-library/README.md).
 
 ## Current limitations
 
-This is a project skeleton, not a playable chess application. The welcome
-window is only a placeholder while the core architecture is developed.
+The current application window is still a placeholder. Engine processes, UCI
+sessions, clocks, engine matches, interactive board UI, PGN workflows and manual
+analysis have not been implemented yet.

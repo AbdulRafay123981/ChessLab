@@ -6,9 +6,28 @@ ChessLab is a C++ desktop application for chess analysis and engine matches. It
 will support Standard Chess and Chess960, with UCI-compatible engines supplied
 by the user.
 
-The architecture should keep chess rules, engine communication, match timing,
+The architecture keeps chess rules, engine communication, match timing,
 persistence and the graphical interface separate. This is especially important
 because millisecond-level engine matches must not depend on UI refresh timing.
+
+## Chess rules dependency
+
+ChessLab uses the MIT-licensed
+[Disservin/chess-library](https://github.com/Disservin/chess-library), pinned at
+upstream commit `e6ef6b7a54a38534864f4cdafe8354162cd3e23e` (version 0.9.12).
+The upstream single header is vendored under `third_party/chess-library` so
+normal builds do not need to download dependencies.
+
+The library provides legal move generation, Standard Chess and Chess960 board
+handling, FEN/X-FEN, UCI coordinate conversion, SAN conversion and PGN parsing.
+ChessLab exposes an application-owned `chesslab::chess::Position` boundary;
+other subsystems should not include the upstream header directly.
+
+Chess960 positions are loaded through X-FEN/file-based castling rights. The
+library does not choose a Chess960 starting array for us, so Chess960 start
+position generation remains an application responsibility. Its PGN reader is
+streaming and intentionally not lossless/full-PGN-compliance; import workflows
+must validate moves and preserve any metadata ChessLab needs separately.
 
 ## Proposed subsystem boundaries
 
@@ -22,12 +41,8 @@ them. It should not implement chess rules or manage engine processes directly.
 
 The chess domain represents positions, moves, game state and variants. It is
 responsible for legal move handling, check and game-ending conditions, FEN
-handling, and variant-specific rules.
-
-Chess960 castling and position serialization are correctness-critical. The
-choice between a mature chess rules library and an in-house implementation is
-intentionally open until candidate libraries, licenses, APIs and Chess960
-coverage have been evaluated.
+handling, and variant-specific rules. The third-party library is isolated behind
+the application-owned Position API.
 
 ### 3. UCI engine integration
 
@@ -37,7 +52,8 @@ handshakes, option configuration, readiness, search commands, information
 updates and error handling.
 
 Engine-specific settings must remain configurable rather than being hardcoded
-for one engine.
+for one engine. Chess960 UCI castling notation must be selected according to the
+engine's advertised `UCI_Chess960` option and the active variant.
 
 ### 4. Match controller and clocks
 
@@ -46,8 +62,8 @@ move validation, match state and game termination.
 
 Clock rules must be independent of engine search limits and UI rendering.
 Clock measurements should use a monotonic high-resolution clock. The time
-control model should be capable of representing millisecond precision,
-increments, delays, asymmetric starting times and unlimited time.
+control model must represent millisecond precision, increments, delays,
+asymmetric starting times and unlimited time.
 
 Depth-limited and node-limited engine searches are separate experimental
 conditions, not substitutes for clock-based time controls.
