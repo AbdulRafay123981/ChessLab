@@ -57,6 +57,23 @@ target_link_libraries(chesslab_uci
         Qt6::Core
 )
 
+add_library(chesslab_match_controller
+    include/chesslab/match/engine_match_controller.hpp
+    src/match/engine_match_controller.cpp
+)
+target_include_directories(chesslab_match_controller
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+target_link_libraries(chesslab_match_controller
+    PUBLIC
+        Qt6::Core
+        chesslab_chess
+        chesslab_match
+        chesslab_uci
+        chesslab_match_controller
+)
+
 add_executable(chesslab
     src/main.cpp
 )
@@ -72,11 +89,13 @@ if(MSVC)
     target_compile_options(chesslab_chess PRIVATE /W4 /permissive-)
     target_compile_options(chesslab_match PRIVATE /W4 /permissive-)
     target_compile_options(chesslab_uci PRIVATE /W4 /permissive-)
+    target_compile_options(chesslab_match_controller PRIVATE /W4 /permissive-)
     target_compile_options(chesslab PRIVATE /W4 /permissive-)
 else()
     target_compile_options(chesslab_chess PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(chesslab_match PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(chesslab_uci PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(chesslab_match_controller PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(chesslab PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 

@@ -65,10 +65,27 @@ GUI refresh frequency. It supports start, pause, resume, stop, turn completion,
 remaining-time queries and flag fall. A Bronstein delay is applied once per
 move; pausing and resuming does not reset the delay budget for that move.
 
-Clock rules remain independent of UCI search limits. The match controller will
-translate clock snapshots into UCI `wtime`, `btime`, `winc` and `binc`
-values. Depth-limited and node-limited searches remain separate experimental
-conditions, not substitutes for clock-based time controls.
+Clock rules remain independent of UCI search limits. The match controller
+translates clock snapshots into UCI `wtime`, `btime`, `winc` and `binc`
+values. Depth-limited and node-limited matches are separate experimental
+conditions, not substitutes for clock-based time controls. UCI has no standard
+Bronstein-delay field, so that delay is enforced by ChessLab's own clock and is
+not falsely sent as a Fischer increment.
+
+## Engine match controller
+
+`EngineMatchController` coordinates two independently configured UCI
+processes. It waits for both UCI handshakes, configures supported variant and
+engine options, and uses an `isready` barrier before starting the clock.
+Each returned move is checked against the current position before it is
+accepted. The controller then advances the clock, updates the position and
+starts the opponent's search.
+
+The controller supports clock-based games and separate depth- or node-limited
+games. It monitors flag fall using a short Qt timer only as a notification
+mechanism; the authoritative elapsed time still comes from
+`std::chrono::steady_clock`. Chess960 matches require both engines to advertise
+`UCI_Chess960` and require an explicit starting X-FEN.
 
 ## Proposed subsystem boundaries
 
