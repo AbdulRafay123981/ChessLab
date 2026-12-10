@@ -6,6 +6,7 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QProcess>
+#include <QResizeEvent>
 #include <QStringList>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -24,6 +25,32 @@
 
 namespace chesslab::ui {
 namespace {
+
+class AnalysisBoardHost final : public QWidget
+{
+public:
+    explicit AnalysisBoardHost(QWidget* parent = nullptr)
+        : QWidget(parent), surface_(new QWidget(this))
+    {
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        setMinimumSize(420, 420);
+    }
+
+    QWidget* surface() const { return surface_; }
+
+protected:
+    void resizeEvent(QResizeEvent* event) override
+    {
+        QWidget::resizeEvent(event);
+        const QSize area = event->size();
+        const int side = std::min(area.width(), area.height());
+        surface_->setGeometry((area.width() - side) / 2,
+                              (area.height() - side) / 2, side, side);
+    }
+
+private:
+    QWidget* surface_;
+};
 
 QPixmap analysisPiecePixmap(QChar piece)
 {
@@ -98,7 +125,8 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
 
     auto* boardColumn = new QVBoxLayout;
     content->addLayout(boardColumn, 11);
-    auto* boardFrame = new QWidget(this);
+    auto* boardHost = new AnalysisBoardHost(this);
+    auto* boardFrame = boardHost->surface();
     boardFrame->setStyleSheet(QStringLiteral("background:#11161d; border:1px solid #303946; border-radius:8px;"));
     auto* boardLayout = new QGridLayout(boardFrame);
     boardLayout->setContentsMargins(8, 8, 8, 8);
@@ -131,7 +159,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     }
     boardLayout->setColumnStretch(8, 0);
     boardLayout->setRowStretch(8, 0);
-    boardColumn->addWidget(boardFrame, 1);
+    boardColumn->addWidget(boardHost, 1);
 
     auto* fenGroup = new QGroupBox(QStringLiteral("Position (FEN)"), this);
     auto* fenLayout = new QVBoxLayout(fenGroup);
