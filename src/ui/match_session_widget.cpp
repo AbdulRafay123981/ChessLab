@@ -41,7 +41,7 @@ public:
         setMinimumSize(0, 0);
     }
 
-    QWidget* boardSurface() const { return surface_; }
+    ChessBoardWidget* boardSurface() const { return static_cast<ChessBoardWidget*>(surface_); }
 
     void setPlayerStrips(QWidget* top, QWidget* bottom)
     {
@@ -118,7 +118,7 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
                     border-radius:6px; padding:5px 8px; selection-background-color:#315b42; }
         QLineEdit:focus,QComboBox:focus { border:1px solid #6eaa7a; }
         QComboBox::drop-down { subcontrol-origin:border; subcontrol-position:top right; width:22px; border-left:1px solid #30363d; }
-        QComboBox::down-arrow { width:9px; height:9px; }
+        QComboBox::down-arrow { width:0; height:0; border-left:4px solid transparent; border-right:4px solid transparent; border-top:5px solid #c9d1d9; }
         QPushButton { background:#21262d; color:#e6edf3; border:1px solid #484f58;
                     border-radius:6px; padding:5px 10px; min-height:24px; font-weight:600; }
         QPushButton:hover { background:#30363d; }
@@ -268,21 +268,6 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     connect(stopButton_,&QPushButton::clicked,this,&MatchSessionWidget::stopMatch);
     displayTimer_=new QTimer(this); displayTimer_->setInterval(50);
     connect(displayTimer_,&QTimer::timeout,this,&MatchSessionWidget::refreshClocks);
-}
-
-void MatchSessionWidget::createBoard()
-{
-    for (int row = 0; row < 8; ++row) {
-        for (int column = 0; column < 8; ++column) {
-            auto* square = new QLabel;
-            square->setAlignment(Qt::AlignCenter);
-            square->setMinimumSize(48, 48);
-            square->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-            square->setScaledContents(true);
-            square->setMargin(3);
-            boardSquares_[row][column] = square;
-        }
-    }
 }
 
 void MatchSessionWidget::renderBoard(const std::string& fen)

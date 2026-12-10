@@ -91,8 +91,11 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
         }
         QSpinBox::up-button { subcontrol-position:top right; }
         QSpinBox::down-button { subcontrol-position:bottom right; }
+        QSpinBox::up-arrow { width:0; height:0; border-left:4px solid transparent; border-right:4px solid transparent; border-bottom:5px solid #c9d1d9; }
+        QSpinBox::down-arrow { width:0; height:0; border-left:4px solid transparent; border-right:4px solid transparent; border-top:5px solid #c9d1d9; }
         QComboBox { background:#0f141b; color:#e6eaf0; border:1px solid #394454; border-radius:6px; padding:5px 10px; min-height:24px; }
         QComboBox::drop-down { subcontrol-origin:border; subcontrol-position:top right; width:22px; border-left:1px solid #394454; }
+        QComboBox::down-arrow { width:0; height:0; border-left:4px solid transparent; border-right:4px solid transparent; border-top:5px solid #c9d1d9; }
         QComboBox QAbstractItemView { background:#1a212c; color:#e6eaf0; selection-background-color:#315b42; }
         QPushButton { background:#202a36; color:#e6eaf0; border:1px solid #394454;
             border-radius:6px; padding:5px 12px; min-height:24px; font-weight:600; }

@@ -1,5 +1,6 @@
 #pragma once
 #include <QWidget>
+#include <QString>
 #include <string>
 namespace chesslab::ui {
 class ChessBoardWidget final : public QWidget {
