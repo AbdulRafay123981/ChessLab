@@ -1,6 +1,7 @@
 #include "chesslab/ui/main_window.hpp"
 
 #include "chesslab/ui/match_session_widget.hpp"
+#include "chesslab/ui/analysis_session_widget.hpp"
 
 #include <QHBoxLayout>
 #include <QLabel>
@@ -73,22 +74,7 @@ void MainWindow::addMatchTab()
 
 void MainWindow::addAnalysisTab()
 {
-    auto* page = new QWidget(tabs_);
-    auto* layout = new QVBoxLayout(page);
-    layout->setContentsMargins(32, 32, 32, 32);
-    layout->setSpacing(12);
-
-    auto* title = new QLabel(QStringLiteral("Analysis workspace"), page);
-    title->setStyleSheet(QStringLiteral("font-size:18pt; font-weight:700; color:#f1f3f6;"));
-    auto* description = new QLabel(
-        QStringLiteral("An independent analysis session. The interactive board, engine controls, "
-                       "evaluation bar and move navigation are the next layer of this workspace."),
-        page);
-    description->setWordWrap(true);
-    description->setStyleSheet(QStringLiteral("color:#aeb8c6;"));
-    layout->addWidget(title);
-    layout->addWidget(description);
-    layout->addStretch();
+    auto* page = new AnalysisSessionWidget(tabs_);
 
     ++analysisNumber_;
     const int index = tabs_->addTab(page,

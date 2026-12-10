@@ -77,8 +77,10 @@ add_executable(chesslab
     src/main.cpp
     include/chesslab/ui/main_window.hpp
     include/chesslab/ui/match_session_widget.hpp
+    include/chesslab/ui/analysis_session_widget.hpp
     src/ui/main_window.cpp
     src/ui/match_session_widget.cpp
+    src/ui/analysis_session_widget.cpp
     resources/chesslab.qrc
 )
 target_link_libraries(chesslab
