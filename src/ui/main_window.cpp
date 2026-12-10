@@ -29,11 +29,11 @@ MainWindow::MainWindow(QWidget* parent)
     tabs_->setStyleSheet(QStringLiteral(R"(
         QTabWidget { background:#0f141b; }
         QTabWidget::pane { border:0; border-top:1px solid #303946; background:#0f141b; }
-        QTabBar { border-bottom:1px solid #303946; }
+        QTabBar { border:0; }
         QTabBar::tab {
             background:#161d27; color:#9aa4b2;
             border:1px solid #303946; border-bottom:0;
-            padding:8px 12px; margin:0 3px 0 0; min-height:24px;
+            padding:6px 12px; margin:0 3px 0 0; min-height:28px; min-width:84px;
         }
         QTabBar::tab:selected { background:#1a212c; color:#e6eaf0; border-bottom:2px solid #3da35d; }
         QTabBar::tab:hover:!selected { background: #28313d; }
@@ -59,9 +59,12 @@ MainWindow::MainWindow(QWidget* parent)
     actions->setObjectName(QStringLiteral("tabActions"));
     auto* actionLayout = new QHBoxLayout(actions);
     actionLayout->setContentsMargins(0, 0, 0, 0);
-    actions->setFixedHeight(40);
+    actionLayout->setSpacing(8);
+    actions->setFixedHeight(36);
     auto* newAnalysis = new QPushButton(QStringLiteral("+ Analysis"), actions);
     auto* newMatch = new QPushButton(QStringLiteral("+ Match"), actions);
+    newAnalysis->setFixedHeight(30);
+    newMatch->setFixedHeight(30);
     actionLayout->addWidget(newAnalysis);
     actionLayout->addWidget(newMatch);
     tabs_->setCornerWidget(actions, Qt::TopRightCorner);

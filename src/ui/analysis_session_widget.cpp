@@ -48,7 +48,7 @@ protected:
         constexpr int fenHeight = 52;
         constexpr int gap = 8;
         const int side = std::min(area.width(), std::max(0, area.height() - fenHeight - gap));
-        const int x = 0;
+        const int x = (area.width() - side) / 2;
         surface_->setGeometry(x, 0, side, side);
         if (fenCard_) fenCard_->setGeometry(x, side + gap, side, fenHeight);
     }
@@ -86,6 +86,9 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
         QWidget { background:#0f141b; color:#e6eaf0; font-family:"Segoe UI"; font-size:9pt; }
         QLabel { background:transparent; border:0; }
         QFrame#analysisCard { background:#1a212c; border:1px solid #2a3340; border-radius:8px; }
+        QLabel { color:#e6eaf0; }
+        QLineEdit:disabled { color:#9aa4b2; }
+        QSpinBox::up-button,QSpinBox::down-button { width:0; height:0; border:0; }
         QLineEdit,QSpinBox { background:#0f141b; color:#e6eaf0; border:1px solid #394454;
             border-radius:6px; padding:5px 12px; min-height:24px; }
         QLineEdit:focus,QSpinBox:focus { border:1px solid #3da35d; }
@@ -147,7 +150,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     content->addWidget(boardColumn,3);
 
     auto* side=new QWidget(this);
-    side->setMinimumWidth(420);
+    side->setMinimumWidth(560);
     side->setMaximumWidth(600);
     auto* sideLayout=new QVBoxLayout(side);
     sideLayout->setContentsMargins(0,0,0,0);
@@ -174,7 +177,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     auto* limits=new QHBoxLayout;
     limits->setSpacing(12);
     auto* depthLabel=new QLabel(QStringLiteral("DEPTH"),engineCard);
-    depthLabel->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;font-weight:700;"));
+    depthLabel->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;font-weight:600;"));
     auto* pvLabel=new QLabel(QStringLiteral("MULTIPV"),engineCard);
     pvLabel->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;font-weight:700;"));
     auto* depthColumn=new QVBoxLayout; depthColumn->setSpacing(4);
@@ -209,14 +212,16 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     auto* evaluationTitle=new QLabel(QStringLiteral("EVALUATION  ·  ENGINE POV"),outputCard);
     evaluationTitle->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;font-weight:650;"));
     engineName_=new QLabel(QStringLiteral("No engine selected"),outputCard);
-    engineName_->setStyleSheet(QStringLiteral("color:#9aa4b2;background:#141b24;border:1px solid #303946;border-radius:10px;padding:3px 8px;font-size:8pt;"));
+    engineName_->setStyleSheet(QStringLiteral("color:#c9d1d9;background:#263342;border:1px solid #465364;border-radius:10px;padding:3px 8px;font-size:8pt;"));
     engineName_->setMaximumWidth(190);
     scoreRow->addWidget(evaluationTitle);
-    scoreRow->addSpacing(10);
+    scoreRow->addSpacing(12);
     scoreRow->addWidget(engineName_);
+    scoreRow->addStretch(1);
     outputLayout->addLayout(scoreRow);
     evaluationLabel_=new QLabel(QStringLiteral("—"),outputCard);
-    evaluationLabel_->setStyleSheet(QStringLiteral("font-size:24pt;font-weight:700;font-family:'Consolas','Cascadia Mono',monospace;"));
+    evaluationLabel_->setStyleSheet(QStringLiteral("color:#7d8590;font-size:28pt;font-weight:700;font-family:'Consolas','Cascadia Mono',monospace;"));
+    evaluationLabel_->setMinimumHeight(52);
     outputLayout->addWidget(evaluationLabel_);
 
     auto* metrics=new QHBoxLayout;
@@ -225,8 +230,8 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
         cell->setObjectName(QStringLiteral("statTile"));
         cell->setStyleSheet(QStringLiteral("QFrame#statTile { background:#141b24; border:1px solid #2a3340; border-radius:6px; }"));
         auto* box=new QVBoxLayout(cell); box->setContentsMargins(9,6,9,6); box->setSpacing(2);
-        auto* label=new QLabel(title,cell); label->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;"));
-        value=new QLabel(QStringLiteral("—"),cell); value->setStyleSheet(QStringLiteral("font-size:16pt;font-weight:650;font-family:'Consolas','Cascadia Mono',monospace;"));
+        auto* label=new QLabel(title,cell); label->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;font-weight:600;"));
+        value=new QLabel(QStringLiteral("—"),cell); value->setMinimumHeight(28); value->setAlignment(Qt::AlignVCenter|Qt::AlignLeft); value->setStyleSheet(QStringLiteral("font-size:18pt;font-weight:650;font-family:'Consolas','Cascadia Mono',monospace;"));
         box->addWidget(label); box->addWidget(value); metrics->addWidget(cell,1);
     };
     makeMetric(QStringLiteral("SEARCH DEPTH"),depthLabel_);
@@ -235,7 +240,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     outputLayout->addLayout(metrics);
     auto* pvPanel=new QFrame(outputCard);
     pvPanel->setObjectName(QStringLiteral("pvPanel"));
-    pvPanel->setStyleSheet(QStringLiteral("QFrame#pvPanel{background:#141b24;border:1px solid #2a3340;border-radius:6px;}"));
+    pvPanel->setStyleSheet(QStringLiteral("QFrame#pvPanel{background:#141b24;border:1px solid #465364;border-radius:6px;}"));
     auto* pvLayout=new QVBoxLayout(pvPanel);
     pvLayout->setContentsMargins(10,9,10,9);
     pvLayout->setSpacing(4);
@@ -245,7 +250,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     pvLabel_=new QLabel(QStringLiteral("PV lines will appear here."),pvPanel);
     pvLabel_->setWordWrap(true);
     pvLabel_->setAlignment(Qt::AlignTop|Qt::AlignLeft);
-    pvLabel_->setStyleSheet(QStringLiteral("background:transparent;border:0;color:#c9d1d9;font-size:9pt;font-family:'Consolas','Cascadia Mono',monospace;"));
+    pvLabel_->setStyleSheet(QStringLiteral("background:transparent;border:0;color:#d8dee8;font-size:9pt;font-family:'Consolas','Cascadia Mono',monospace;"));
     pvLayout->addWidget(pvLabel_,1);
     outputLayout->addWidget(pvPanel,1);
     sideLayout->addWidget(outputCard,1);

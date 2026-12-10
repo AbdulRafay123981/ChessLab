@@ -62,7 +62,7 @@ protected:
         const int side = std::max(0, std::min(area.width(),
             area.height() - 2 * (stripHeight + stripGap)));
         const int totalHeight = side + 2 * stripHeight + 2 * stripGap;
-        const int x = 0;
+        const int x = (area.width() - side) / 2;
         const int y = (area.height() - totalHeight) / 2;
         if (topStrip_) topStrip_->setGeometry(x, y, side, stripHeight);
         surface_->setGeometry(x, y + stripHeight + stripGap, side, side);
@@ -167,7 +167,7 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
         nameLabel->setStyleSheet(QStringLiteral("color:#c9d1d9;font-weight:600;"));
         clockLabel = new QLabel(QStringLiteral("--:--.-"),frame);
         clockLabel->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
-        clockLabel->setStyleSheet(QStringLiteral("color:#e6edf3;font-size:15pt;font-weight:700;font-family:'Consolas','Cascadia Mono',monospace;"));
+        clockLabel->setStyleSheet(QStringLiteral("color:#e6edf3;font-size:17pt;font-weight:700;font-family:'Consolas','Cascadia Mono',monospace;"));
         row->addWidget(dot); row->addWidget(nameLabel,1); row->addWidget(clockLabel);
     };
     auto* blackStrip = static_cast<QFrame*>(nullptr);
@@ -203,14 +203,18 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     addEngineRow(QStringLiteral("WHITE"),whiteEnginePath_,whiteBrowse,[this]{chooseWhiteEngine();});
     addEngineRow(QStringLiteral("BLACK"),blackEnginePath_,blackBrowse,[this]{chooseBlackEngine();});
     auto* timeRow=new QHBoxLayout;
+    timeRow->setSpacing(6);
     auto* timeLabel=new QLabel(QStringLiteral("TIME"),setup); timeLabel->setFixedWidth(48);
-    timeLabel->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:650;"));
+    timeLabel->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:400;"));
     timeControlBox_=new QComboBox(setup);
     timeControlBox_->addItems({QStringLiteral("Bullet  ·  1+0"),QStringLiteral("Bullet  ·  2+1"),
         QStringLiteral("Blitz   ·  3+0"),QStringLiteral("Blitz   ·  3+2"),QStringLiteral("Blitz   ·  5+0"),
         QStringLiteral("Rapid   ·  10+0"),QStringLiteral("Rapid   ·  15+10")});
     timeControlBox_->setCurrentIndex(3); timeControlBox_->setFixedHeight(34);
-    timeRow->addWidget(timeLabel); timeRow->addWidget(timeControlBox_,1); setupLayout->addLayout(timeRow);
+    timeRow->addWidget(timeLabel); timeRow->addWidget(timeControlBox_,1);
+    auto* browseSpacer = new QWidget(setup); browseSpacer->setFixedWidth(72);
+    timeRow->addWidget(browseSpacer);
+    setupLayout->addLayout(timeRow);
     auto* actions=new QHBoxLayout;
     startButton_=new QPushButton(QStringLiteral("Start match"),setup); startButton_->setObjectName(QStringLiteral("startButton"));
     startButton_->setFixedHeight(36);
@@ -241,8 +245,9 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     moveTable_=new QTableWidget(0,3,moves);
     moveTable_->setHorizontalHeaderLabels({QStringLiteral("#"),QStringLiteral("White"),QStringLiteral("Black")});
     moveTable_->verticalHeader()->setVisible(false);
-    moveTable_->horizontalHeader()->setStretchLastSection(true);
-    moveTable_->horizontalHeader()->setSectionResizeMode(0,QHeaderView::ResizeToContents);
+    moveTable_->horizontalHeader()->setStretchLastSection(false);
+    moveTable_->horizontalHeader()->setSectionResizeMode(0,QHeaderView::Fixed);
+    moveTable_->setColumnWidth(0,48);
     moveTable_->horizontalHeader()->setSectionResizeMode(1,QHeaderView::Stretch);
     moveTable_->horizontalHeader()->setSectionResizeMode(2,QHeaderView::Stretch);
     moveTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -417,11 +422,13 @@ void MatchSessionWidget::updatePlayerStrips(match::Side activeSide)
     whitePlayerStrip_->setStyleSheet(activeSide == match::Side::White ? activeStyle : idleStyle);
     blackPlayerStrip_->setStyleSheet(activeSide == match::Side::Black ? activeStyle : idleStyle);
     whiteClockLabel_->setStyleSheet(QStringLiteral(
-        "color:%1; font-size:15pt; font-weight:700; font-family:'Consolas','Cascadia Mono',monospace;")
-        .arg(activeSide == match::Side::White ? QStringLiteral("#f0fff4") : QStringLiteral("#8b949e")));
+        "color:%1; font-size:%2pt; font-weight:700; font-family:'Consolas','Cascadia Mono',monospace;")
+        .arg(activeSide == match::Side::White ? QStringLiteral("#f0fff4") : QStringLiteral("#8b949e"))
+        .arg(activeSide == match::Side::White ? 18 : 15));
     blackClockLabel_->setStyleSheet(QStringLiteral(
-        "color:%1; font-size:17pt; font-weight:700; font-family:'Consolas','Cascadia Mono',monospace;")
-        .arg(activeSide == match::Side::Black ? QStringLiteral("#f0fff4") : QStringLiteral("#8b949e")));
+        "color:%1; font-size:%2pt; font-weight:700; font-family:'Consolas','Cascadia Mono',monospace;")
+        .arg(activeSide == match::Side::Black ? QStringLiteral("#f0fff4") : QStringLiteral("#8b949e"))
+        .arg(activeSide == match::Side::Black ? 18 : 15));
 }
 
 void MatchSessionWidget::refreshEngineInfo(match::Side side, const uci::EngineInfo& info)
