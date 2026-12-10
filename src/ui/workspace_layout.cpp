@@ -10,7 +10,7 @@ namespace chesslab::ui {
 WorkspaceLayout::WorkspaceLayout(QWidget* parent)
     : QWidget(parent)
 {
-    setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Expanding);
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
     setMaximumWidth(1480);
 
     auto* root = new QHBoxLayout(this);

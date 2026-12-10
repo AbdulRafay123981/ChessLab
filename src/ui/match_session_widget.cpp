@@ -144,7 +144,7 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     root->setContentsMargins(0,0,0,0);
     root->setSpacing(7);
     auto* workspace = new WorkspaceLayout(this);
-    root->addWidget(workspace,1,Qt::AlignLeft);
+    root->addWidget(workspace,1);
     auto* boardColumn = workspace->boardColumn();
     auto* boardColumnLayout = workspace->boardColumnLayout();
     boardColumnLayout->setSpacing(4);
