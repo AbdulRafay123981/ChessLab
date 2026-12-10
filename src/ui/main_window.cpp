@@ -265,7 +265,7 @@ MainWindow::MainWindow(QWidget* parent)
     auto* setupLayout = new QVBoxLayout(setupGroup);
     setupLayout->setSpacing(10);
 
-    auto addEngineRow = [setupLayout, setupGroup](const QString& labelText,
+    auto addEngineRow = [this, setupLayout, setupGroup](const QString& labelText,
                                                 QLineEdit*& field,
                                                 QPushButton*& browse,
                                                 auto callback) {
