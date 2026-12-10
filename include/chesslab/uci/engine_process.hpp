@@ -2,15 +2,15 @@
 
 #include "chesslab/uci/protocol.hpp"
 
+#include <QMetaType>
 #include <QObject>
+#include <QProcess>
 #include <QStringList>
 
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
-
-class QProcess;
 
 namespace chesslab::uci {
 

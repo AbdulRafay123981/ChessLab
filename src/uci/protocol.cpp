@@ -54,6 +54,11 @@ bool marker(std::string_view word)
     return word == "default" || word == "min" || word == "max" || word == "var";
 }
 
+void append(std::string& target, std::string_view value)
+{
+    target.append(value.data(), value.size());
+}
+
 } // namespace
 
 std::optional<EngineOption> parseOption(std::string_view line)
@@ -76,7 +81,7 @@ std::optional<EngineOption> parseOption(std::string_view line)
         if (!option.name.empty()) {
             option.name += ' ';
         }
-        option.name += tokens[i];
+        append(option.name, tokens[i]);
     }
 
     const auto type = tokens[typeIndex + 1];
@@ -90,10 +95,11 @@ std::optional<EngineOption> parseOption(std::string_view line)
     while (i < tokens.size()) {
         const auto key = tokens[i++];
         if (key == "default" && i < tokens.size()) {
-            std::string value(tokens[i++]);
+            std::string value;
+            append(value, tokens[i++]);
             while (i < tokens.size() && !marker(tokens[i])) {
                 value += ' ';
-                value += tokens[i++];
+                append(value, tokens[i++]);
             }
             option.defaultValue = std::move(value);
         } else if ((key == "min" || key == "max") && i < tokens.size()) {
@@ -103,10 +109,11 @@ std::optional<EngineOption> parseOption(std::string_view line)
                 else option.maximum = *parsed;
             }
         } else if (key == "var" && i < tokens.size()) {
-            std::string choice(tokens[i++]);
+            std::string choice;
+            append(choice, tokens[i++]);
             while (i < tokens.size() && !marker(tokens[i])) {
                 choice += ' ';
-                choice += tokens[i++];
+                append(choice, tokens[i++]);
             }
             option.choices.push_back(std::move(choice));
         }
@@ -178,7 +185,7 @@ std::optional<EngineInfo> parseInfo(std::string_view line)
             std::string value;
             for (; i < tokens.size(); ++i) {
                 if (!value.empty()) value += ' ';
-                value += tokens[i];
+                append(value, tokens[i]);
             }
             info.text = std::move(value);
             break;
