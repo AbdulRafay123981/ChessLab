@@ -24,6 +24,7 @@
 #include <QHeaderView>
 #include <QShowEvent>
 #include <QMessageBox>
+#include <QInputDialog>
 #include <QSignalBlocker>
 #include <QPushButton>
 #include <QSizePolicy>
@@ -649,6 +650,19 @@ void AnalysisSessionWidget::handleBoardSquareClicked(int file, int rank)
         refreshLegalMoveHints();
         return;
     }
+    const auto legalMoves = position_.legalMovesUci();
+    const QString targetPrefix = QStringLiteral("%1%2")
+        .arg(QStringLiteral("abcdefgh").at(file)).arg(8 - rank);
+    const bool targetOwnPiece = std::any_of(legalMoves.begin(), legalMoves.end(),
+        [&targetPrefix](const std::string& move) {
+            return QString::fromStdString(move).startsWith(targetPrefix);
+        });
+    if (targetOwnPiece) {
+        selectedSquare_ = square;
+        boardWidget_->setSelectedSquare(file, rank);
+        refreshLegalMoveHints();
+        return;
+    }
     const int fromFile = selectedSquare_ % 8;
     const int fromRank = selectedSquare_ / 8;
     selectedSquare_ = -1;
@@ -667,14 +681,37 @@ void AnalysisSessionWidget::handleBoardMoveRequested(int fromFile, int fromRank,
     for (const auto& move : position_.legalMovesUci())
         if (QString::fromStdString(move).startsWith(prefix)) candidates.push_back(move);
     if (candidates.empty()) {
+        const QString targetPrefix = QStringLiteral("%1%2")
+            .arg(files.at(toFile)).arg(8 - toRank);
+        const bool targetOwnPiece = std::any_of(position_.legalMovesUci().begin(),
+            position_.legalMovesUci().end(), [&targetPrefix](const std::string& move) {
+                return QString::fromStdString(move).startsWith(targetPrefix);
+            });
+        if (targetOwnPiece) {
+            selectedSquare_ = toRank * 8 + toFile;
+            boardWidget_->setSelectedSquare(toFile, toRank);
+            refreshLegalMoveHints();
+            return;
+        }
         selectedSquare_ = -1;
         boardWidget_->setSelectedSquare(-1, -1);
         boardWidget_->setLegalMoveSquares({});
         return;
     }
     std::string chosen = candidates.front();
-    for (const auto& move : candidates)
-        if (move.size() == 5 && move.back() == 'q') chosen = move;
+    if (candidates.size() > 1 && candidates.front().size() == 5) {
+        QStringList choices{QStringLiteral("Queen"), QStringLiteral("Rook"),
+                            QStringLiteral("Bishop"), QStringLiteral("Knight")};
+        bool accepted = false;
+        const QString choice = QInputDialog::getItem(this, QStringLiteral("Promote pawn"),
+            QStringLiteral("Choose a promotion piece:"), choices, 0, false, &accepted);
+        if (!accepted) return;
+        const QChar suffix = choice == QStringLiteral("Rook") ? QLatin1Char('r')
+            : choice == QStringLiteral("Bishop") ? QLatin1Char('b')
+            : choice == QStringLiteral("Knight") ? QLatin1Char('n') : QLatin1Char('q');
+        for (const auto& move : candidates)
+            if (move.back() == suffix.toLatin1()) chosen = move;
+    }
     const std::string san = position_.sanUci(chosen);
     if (san.empty() || !position_.playUci(chosen)) return;
     if (historyIndex_ + 1 < static_cast<int>(positionHistory_.size())) {
