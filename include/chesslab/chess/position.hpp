@@ -1,6 +1,8 @@
 #pragma once
 
 #include <memory>
+#include <optional>
+#include <utility>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -66,6 +68,7 @@ public:
     bool playUci(std::string_view move);
 
     [[nodiscard]] bool whiteToMove() const noexcept;
+    [[nodiscard]] std::optional<std::pair<int, int>> checkSquare() const noexcept;
     [[nodiscard]] GameStatus gameStatus() const noexcept;
 
 private:

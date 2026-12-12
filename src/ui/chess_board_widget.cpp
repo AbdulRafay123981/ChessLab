@@ -55,6 +55,11 @@ void ChessBoardWidget::setLegalMoveSquares(const QVector<QPoint>& squares) {
     update();
 }
 
+void ChessBoardWidget::setCheckSquare(int file, int rank) {
+    checkSquare_ = QPoint(file, rank);
+    update();
+}
+
 void ChessBoardWidget::setLastMoveSquares(const QPoint& from, const QPoint& to) {
     lastMoveFrom_ = from;
     lastMoveTo_ = to;
@@ -186,6 +191,12 @@ void ChessBoardWidget::paintEvent(QPaintEvent*) {
             if ((col == lastMoveFrom_.x() && row == lastMoveFrom_.y())
                 || (col == lastMoveTo_.x() && row == lastMoveTo_.y()))
                 painter.fillRect(square, QColor(246, 220, 75, 105));
+            if (col == checkSquare_.x() && row == checkSquare_.y()) {
+                painter.fillRect(square, QColor(220, 45, 45, 155));
+                painter.setPen(QPen(QColor(150, 20, 20, 210), std::max<qreal>(2.0, cell * 0.045)));
+                painter.setBrush(Qt::NoBrush);
+                painter.drawRect(square.adjusted(1, 1, -1, -1));
+            }
             if (col == selectedFile_ && row == selectedRank_) painter.fillRect(square, QColor(246, 230, 80, 115));
             for (const QPoint& target : legalMoveSquares_) {
                 if (target.x() == col && target.y() == row) {

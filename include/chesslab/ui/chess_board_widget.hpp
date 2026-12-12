@@ -36,6 +36,7 @@ public:
     void setSelectedSquare(int file, int rank);
     void setLegalMoveSquares(const QVector<QPoint>& squares);
     void setLastMoveSquares(const QPoint& from, const QPoint& to);
+    void setCheckSquare(int file, int rank);
     void setBoardStyle(const ChessBoardStyle& style);
     void setFlipped(bool flipped);
     void flipBoard();
@@ -68,6 +69,7 @@ private:
     QVector<QPoint> legalMoveSquares_;
     QPoint lastMoveFrom_{-1, -1};
     QPoint lastMoveTo_{-1, -1};
+    QPoint checkSquare_{-1, -1};
     bool dragging_ = false;
     QPoint dragPosition_;
     int dragStartFile_ = -1;

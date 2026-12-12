@@ -192,6 +192,14 @@ bool Position::whiteToMove() const noexcept
     return impl_->board.sideToMove() == ::chess::Color::WHITE;
 }
 
+std::optional<std::pair<int, int>> Position::checkSquare() const noexcept
+{
+    if (!impl_ || !impl_->board.inCheck()) return std::nullopt;
+    const auto king = impl_->board.kingSq(impl_->board.sideToMove());
+    if (!king.is_valid()) return std::nullopt;
+    return std::pair<int, int>{king.file().index(), 7 - king.rank().index()};
+}
+
 GameStatus Position::gameStatus() const noexcept
 {
     // Checkmate and stalemate take precedence over move-count draws.

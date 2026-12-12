@@ -638,7 +638,12 @@ void AnalysisSessionWidget::showError(const QString& message)
 
 void AnalysisSessionWidget::renderBoard(const std::string& fen)
 {
-    if (boardWidget_) boardWidget_->setFen(fen);
+    if (boardWidget_) {
+        boardWidget_->setFen(fen);
+        const auto checked = position_.checkSquare();
+        boardWidget_->setCheckSquare(checked ? checked->first : -1,
+                                     checked ? checked->second : -1);
+    }
 }
 
 void AnalysisSessionWidget::handleBoardSquareClicked(int file, int rank)

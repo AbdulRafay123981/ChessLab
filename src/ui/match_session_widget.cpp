@@ -279,7 +279,20 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
 
 void MatchSessionWidget::renderBoard(const std::string& fen)
 {
-    if (boardWidget_) boardWidget_->setFen(fen);
+    if (boardWidget_) {
+        boardWidget_->setFen(fen);
+        if (controller_) {
+            const auto checked = controller_->position().checkSquare();
+            boardWidget_->setCheckSquare(checked ? checked->first : -1,
+                                         checked ? checked->second : -1);
+        } else {
+            chess::Position position;
+            position.loadFen(fen);
+            const auto checked = position.checkSquare();
+            boardWidget_->setCheckSquare(checked ? checked->first : -1,
+                                         checked ? checked->second : -1);
+        }
+    }
 }
 
 void MatchSessionWidget::refreshEngineChoices()
