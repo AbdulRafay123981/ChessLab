@@ -197,7 +197,7 @@ std::optional<std::pair<int, int>> Position::checkSquare() const noexcept
     if (!impl_ || !impl_->board.inCheck()) return std::nullopt;
     const auto king = impl_->board.kingSq(impl_->board.sideToMove());
     if (!king.is_valid()) return std::nullopt;
-    return std::pair<int, int>{king.file().index(), 7 - king.rank().index()};
+    return std::pair<int, int>{static_cast<int>(king.file()), 7 - static_cast<int>(king.rank())};
 }
 
 GameStatus Position::gameStatus() const noexcept
