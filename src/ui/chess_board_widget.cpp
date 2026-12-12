@@ -56,8 +56,61 @@ void ChessBoardWidget::mousePressEvent(QMouseEvent* event) {
     const int top = (height() - side) / 2;
     const QPoint point = event->pos();
     if (point.x() < left || point.y() < top || point.x() >= left + side || point.y() >= top + side) return;
-    emit squareClicked(std::clamp((point.x() - left) * 8 / side, 0, 7),
-                       std::clamp((point.y() - top) * 8 / side, 0, 7));
+    const int file = std::clamp((point.x() - left) * 8 / side, 0, 7);
+    const int rank = std::clamp((point.y() - top) * 8 / side, 0, 7);
+    const auto ranks = placement_.split(QLatin1Char('/'));
+    int currentFile = 0;
+    QChar piece;
+    for (const QChar token : ranks.at(rank)) {
+        if (token.isDigit()) currentFile += token.digitValue();
+        else if (currentFile == file) { piece = token; break; }
+        else ++currentFile;
+    }
+    if (piece.isNull()) {
+        emit squareClicked(file, rank);
+        return;
+    }
+    dragging_ = true;
+    dragStartFile_ = file;
+    dragStartRank_ = rank;
+    dragPosition_ = point;
+    draggedPiece_ = piece;
+    grabMouse();
+    update();
+}
+
+void ChessBoardWidget::mouseMoveEvent(QMouseEvent* event) {
+    if (dragging_) {
+        dragPosition_ = event->pos();
+        update();
+        return;
+    }
+    QWidget::mouseMoveEvent(event);
+}
+
+void ChessBoardWidget::mouseReleaseEvent(QMouseEvent* event) {
+    if (!dragging_ || event->button() != Qt::LeftButton) {
+        QWidget::mouseReleaseEvent(event);
+        return;
+    }
+    releaseMouse();
+    dragging_ = false;
+    const int side = std::min(width(), height());
+    const int left = (width() - side) / 2;
+    const int top = (height() - side) / 2;
+    const QPoint point = event->pos();
+    const bool inside = point.x() >= left && point.y() >= top
+        && point.x() < left + side && point.y() < top + side;
+    const int fromFile = dragStartFile_;
+    const int fromRank = dragStartRank_;
+    const int toFile = inside ? std::clamp((point.x() - left) * 8 / side, 0, 7) : -1;
+    const int toRank = inside ? std::clamp((point.y() - top) * 8 / side, 0, 7) : -1;
+    draggedPiece_ = QChar();
+    update();
+    if (inside && (fromFile != toFile || fromRank != toRank))
+        emit moveRequested(fromFile, fromRank, toFile, toRank);
+    else if (inside)
+        emit squareClicked(toFile, toRank);
 }
 
 void ChessBoardWidget::setBoardStyle(const ChessBoardStyle& style) {
@@ -100,6 +153,7 @@ void ChessBoardWidget::paintEvent(QPaintEvent*) {
         for(const QChar token:ranks[row]) {
             if(token.isDigit()) { col+=token.digitValue(); continue; }
             if(col>=8) break;
+            if (dragging_ && col == dragStartFile_ && row == dragStartRank_) { ++col; continue; }
             const QRectF square(left+col*cell,top+row*cell,cell,cell);
             const qreal pieceSide=cell*style_.pieceScale;
             const QRectF target(square.center().x()-pieceSide/2,
@@ -108,6 +162,12 @@ void ChessBoardWidget::paintEvent(QPaintEvent*) {
             if(!pixmap.isNull()) painter.drawPixmap(target,pixmap,pixmap.rect());
             ++col;
         }
+    }
+    if (dragging_ && !draggedPiece_.isNull()) {
+        const qreal pieceSide = cell * style_.pieceScale;
+        const QRectF target(dragPosition_.x() - pieceSide / 2, dragPosition_.y() - pieceSide / 2, pieceSide, pieceSide);
+        const auto pixmap = piecePixmap(draggedPiece_);
+        if (!pixmap.isNull()) painter.drawPixmap(target, pixmap, pixmap.rect());
     }
     painter.setFont(QFont(QStringLiteral("Segoe UI"),style_.coordinateFontSize,QFont::DemiBold));
     for(int row=0;row<8;++row) {

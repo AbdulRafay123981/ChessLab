@@ -20,9 +20,9 @@ QString workspaceStyleSheet()
             border-radius: 6px;
             padding: 5px 10px;
             min-height: 24px;
-            selection-background-color: #315b42;
+            selection-background-color: #39495d;
         }
-        QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border: 1px solid #3da35d; }
+        QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border: 1px solid #65758a; }
         QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {
             color: #9aa4b2; background: #171d26;
         }
@@ -58,7 +58,7 @@ QString workspaceStyleSheet()
         }
         QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
         QSplitter::handle { background: #303b49; width: 1px; }
-        QSplitter::handle:hover { background: #3da35d; }
+        QSplitter::handle:hover { background: #465364; }
 
         QTableWidget {
             background: transparent; color: #e6eaf0; border: 0;

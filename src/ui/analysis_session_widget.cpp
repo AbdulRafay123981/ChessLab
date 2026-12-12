@@ -55,9 +55,10 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     setMinimumSize(900, 620);
     setAutoFillBackground(true);
     setStyleSheet(workspaceStyleSheet() + QStringLiteral(R"(
-        QPushButton#analyseButton { background:#238636; border-color:#2ea043; color:white; }
-        QPushButton#analyseButton:hover { background:#2ea043; }
-        QPushButton#stopButton { background:#241a1d; color:#ffb4b4; border:1px solid #a33b46; }
+        QPushButton#analyseButton { background:#263342; border-color:#465364; color:#e6eaf0; }
+        QPushButton#analyseButton:hover { background:#303d4d; }
+        QPushButton#stopButton { background:#202a36; border-color:#394454; color:#c9d1d9; }
+        QPushButton#stopButton:hover { background:#2a3645; }
     )"));
 
     auto* root = new QVBoxLayout(this);
@@ -73,6 +74,8 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     boardWidget_->setInteractive(true);
     connect(boardWidget_, &ChessBoardWidget::squareClicked, this,
             &AnalysisSessionWidget::handleBoardSquareClicked);
+    connect(boardWidget_, &ChessBoardWidget::moveRequested, this,
+            &AnalysisSessionWidget::handleBoardMoveRequested);
     boardLayoutColumn->addWidget(boardHost,1);
 
     auto* fenCard=new QFrame(boardHost);
@@ -361,19 +364,21 @@ void AnalysisSessionWidget::handleBoardSquareClicked(int file, int rank)
     }
     const int fromFile = selectedSquare_ % 8;
     const int fromRank = selectedSquare_ / 8;
+    selectedSquare_ = -1;
+    boardWidget_->setSelectedSquare(-1, -1);
+    handleBoardMoveRequested(fromFile, fromRank, file, rank);
+
+}
+
+void AnalysisSessionWidget::handleBoardMoveRequested(int fromFile, int fromRank, int toFile, int toRank)
+{
     const QString files = QStringLiteral("abcdefgh");
     const QString prefix = QStringLiteral("%1%2%3%4")
-        .arg(files.at(fromFile)).arg(8 - fromRank).arg(files.at(file)).arg(8 - rank);
+        .arg(files.at(fromFile)).arg(8 - fromRank).arg(files.at(toFile)).arg(8 - toRank);
     std::vector<std::string> candidates;
     for (const auto& move : position_.legalMovesUci())
         if (QString::fromStdString(move).startsWith(prefix)) candidates.push_back(move);
-    selectedSquare_ = -1;
-    boardWidget_->setSelectedSquare(-1, -1);
-    if (candidates.empty()) {
-        selectedSquare_ = square;
-        boardWidget_->setSelectedSquare(file, rank);
-        return;
-    }
+    if (candidates.empty()) return;
     std::string chosen = candidates.front();
     for (const auto& move : candidates)
         if (move.size() == 5 && move.back() == 'q') chosen = move;

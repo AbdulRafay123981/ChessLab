@@ -29,6 +29,7 @@ private:
     void stopAnalysis();
     void renderBoard(const std::string& fen);
     void handleBoardSquareClicked(int file, int rank);
+    void handleBoardMoveRequested(int fromFile, int fromRank, int toFile, int toRank);
     void setBusy(bool busy);
     void showInfo(const uci::EngineInfo& info);
     void showError(const QString& message);

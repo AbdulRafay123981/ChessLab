@@ -71,10 +71,10 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
 {
     setMinimumSize(900, 620);
     setStyleSheet(workspaceStyleSheet() + QStringLiteral(R"(
-        QPushButton#startButton { background:#238636; border-color:#2ea043; color:white; }
-        QPushButton#startButton:hover { background:#2ea043; }
-        QPushButton#stopButton { background:#3b1f24; border-color:#a33b46; color:#ffb4b4; }
-        QPushButton#stopButton:hover { background:#57262d; }
+        QPushButton#startButton { background:#263342; border-color:#465364; color:#e6eaf0; }
+        QPushButton#startButton:hover { background:#303d4d; }
+        QPushButton#stopButton { background:#202a36; border-color:#394454; color:#c9d1d9; }
+        QPushButton#stopButton:hover { background:#2a3645; }
     )"));
 
     auto* root = new QVBoxLayout(this);

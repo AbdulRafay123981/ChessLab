@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QColor>
+#include <QPoint>
 #include <QSize>
 #include <QWidget>
 
@@ -39,10 +40,13 @@ public:
 
 signals:
     void squareClicked(int file, int rank);
+    void moveRequested(int fromFile, int fromRank, int toFile, int toRank);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
     QString placement_;
@@ -50,6 +54,11 @@ private:
     bool interactive_ = false;
     int selectedFile_ = -1;
     int selectedRank_ = -1;
+    bool dragging_ = false;
+    QPoint dragPosition_;
+    int dragStartFile_ = -1;
+    int dragStartRank_ = -1;
+    QChar draggedPiece_;
 };
 
 } // namespace chesslab::ui
