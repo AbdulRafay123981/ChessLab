@@ -279,7 +279,7 @@ void ChessBoardWidget::paintEvent(QPaintEvent*) {
     if (coordinatesVisible_) for(int col=0;col<8;++col) {
         const int boardCol = flipped_ ? 7 - col : col;
         const bool light=((7+boardCol)%2)==0;
-        painter.setPen(light?QColor("#405b43"):QColor("#f4f6ef"));
+        painter.setPen(light ? style_.lightCoordinate : style_.darkCoordinate);
         const QRectF square(left+col*cell,top+7*cell,cell,cell);
         painter.drawText(square.adjusted(2,2,-4,-3),Qt::AlignRight|Qt::AlignBottom,
                          QString(QChar('a'+boardCol)));
