@@ -164,7 +164,9 @@ void ChessBoardWidget::paintEvent(QPaintEvent*) {
     if(ranks.size()!=8) return;
     for(int row=0;row<8;++row)
         for(int col=0;col<8;++col) {
-            const QRectF square(left+col*cell,top+row*cell,cell,cell);
+            const int displayCol = flipped_ ? 7 - col : col;
+            const int displayRow = flipped_ ? 7 - row : row;
+            const QRectF square(left+displayCol*cell,top+displayRow*cell,cell,cell);
             painter.fillRect(square,((row+col)%2)==0?style_.lightSquare:style_.darkSquare);
             if ((col == lastMoveFrom_.x() && row == lastMoveFrom_.y())
                 || (col == lastMoveTo_.x() && row == lastMoveTo_.y()))
@@ -185,7 +187,9 @@ void ChessBoardWidget::paintEvent(QPaintEvent*) {
             if(token.isDigit()) { col+=token.digitValue(); continue; }
             if(col>=8) break;
             if (dragging_ && col == dragStartFile_ && row == dragStartRank_) { ++col; continue; }
-            const QRectF square(left+col*cell,top+row*cell,cell,cell);
+            const int displayCol = flipped_ ? 7 - col : col;
+            const int displayRow = flipped_ ? 7 - row : row;
+            const QRectF square(left+displayCol*cell,top+displayRow*cell,cell,cell);
             const qreal pieceSide=cell*style_.pieceScale;
             const QRectF target(square.center().x()-pieceSide/2,
                                 square.center().y()-pieceSide/2,pieceSide,pieceSide);
@@ -201,18 +205,20 @@ void ChessBoardWidget::paintEvent(QPaintEvent*) {
         if (!pixmap.isNull()) painter.drawPixmap(target, pixmap, pixmap.rect());
     }
     painter.setFont(QFont(QStringLiteral("Segoe UI"),style_.coordinateFontSize,QFont::DemiBold));
-    for(int row=0;row<8;++row) {
-        const bool light=((row+0)%2)==0;
+    if (coordinatesVisible_) for(int row=0;row<8;++row) {
+        const int boardRow = flipped_ ? 7 - row : row;
+        const bool light=((boardRow+0)%2)==0;
         painter.setPen(light?style_.lightCoordinate:style_.darkCoordinate);
         const QRectF square(left,top+row*cell,cell,cell);
-        painter.drawText(square.adjusted(4,2,-2,-2),Qt::AlignLeft|Qt::AlignTop,QString::number(8-row));
+        painter.drawText(square.adjusted(4,2,-2,-2),Qt::AlignLeft|Qt::AlignTop,QString::number(8-boardRow));
     }
-    for(int col=0;col<8;++col) {
-        const bool light=((7+col)%2)==0;
+    if (coordinatesVisible_) for(int col=0;col<8;++col) {
+        const int boardCol = flipped_ ? 7 - col : col;
+        const bool light=((7+boardCol)%2)==0;
         painter.setPen(light?QColor("#405b43"):QColor("#f4f6ef"));
         const QRectF square(left+col*cell,top+7*cell,cell,cell);
         painter.drawText(square.adjusted(2,2,-4,-3),Qt::AlignRight|Qt::AlignBottom,
-                         QString(QChar('a'+col)));
+                         QString(QChar('a'+boardCol)));
     }
     painter.setPen(QPen(style_.border,1));
     painter.setBrush(Qt::NoBrush);
