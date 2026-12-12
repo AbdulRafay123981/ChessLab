@@ -36,6 +36,10 @@ public:
     void setLegalMoveSquares(const QVector<QPoint>& squares);
     void setLastMoveSquares(const QPoint& from, const QPoint& to);
     void setBoardStyle(const ChessBoardStyle& style);
+    void setFlipped(bool flipped);
+    void flipBoard();
+    bool isFlipped() const { return flipped_; }
+    void setCoordinatesVisible(bool visible);
     [[nodiscard]] const ChessBoardStyle& boardStyle() const { return style_; }
 
     [[nodiscard]] QSize sizeHint() const override;
@@ -47,6 +51,7 @@ signals:
 
 protected:
     void paintEvent(QPaintEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
@@ -55,6 +60,8 @@ private:
     QString placement_;
     ChessBoardStyle style_;
     bool interactive_ = false;
+    bool flipped_ = false;
+    bool coordinatesVisible_ = true;
     int selectedFile_ = -1;
     int selectedRank_ = -1;
     QVector<QPoint> legalMoveSquares_;

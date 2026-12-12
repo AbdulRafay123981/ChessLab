@@ -1,6 +1,7 @@
 #include "chesslab/ui/chess_board_widget.hpp"
 #include <QPainter>
 #include <QMouseEvent>
+#include <QKeyEvent>
 #include <QPaintEvent>
 #include <QSvgRenderer>
 #include <QHash>
@@ -29,6 +30,7 @@ ChessBoardWidget::ChessBoardWidget(QWidget* parent):QWidget(parent) {
     setAttribute(Qt::WA_OpaquePaintEvent);
     setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
     setMinimumSize(0,0);
+    setFocusPolicy(Qt::StrongFocus);
     placement_=QStringLiteral("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR");
 }
 QSize ChessBoardWidget::sizeHint() const { return QSize(640, 640); }
@@ -57,6 +59,11 @@ void ChessBoardWidget::setLastMoveSquares(const QPoint& from, const QPoint& to) 
     update();
 }
 
+void ChessBoardWidget::setFlipped(bool flipped) { flipped_ = flipped; update(); }
+void ChessBoardWidget::flipBoard() { setFlipped(!flipped_); }
+void ChessBoardWidget::setCoordinatesVisible(bool visible) { coordinatesVisible_ = visible; update(); }
+void ChessBoardWidget::keyPressEvent(QKeyEvent* event) { if (event->key() == Qt::Key_F) { flipBoard(); event->accept(); return; } QWidget::keyPressEvent(event); }
+
 void ChessBoardWidget::mousePressEvent(QMouseEvent* event) {
     if (!interactive_ || event->button() != Qt::LeftButton) {
         QWidget::mousePressEvent(event);
@@ -67,8 +74,9 @@ void ChessBoardWidget::mousePressEvent(QMouseEvent* event) {
     const int top = (height() - side) / 2;
     const QPoint point = event->pos();
     if (point.x() < left || point.y() < top || point.x() >= left + side || point.y() >= top + side) return;
-    const int file = std::clamp((point.x() - left) * 8 / side, 0, 7);
-    const int rank = std::clamp((point.y() - top) * 8 / side, 0, 7);
+    int file = std::clamp((point.x() - left) * 8 / side, 0, 7);
+    int rank = std::clamp((point.y() - top) * 8 / side, 0, 7);
+    if (flipped_) { file = 7 - file; rank = 7 - rank; }
     const auto ranks = placement_.split(QLatin1Char('/'));
     int currentFile = 0;
     QChar piece;
@@ -114,8 +122,9 @@ void ChessBoardWidget::mouseReleaseEvent(QMouseEvent* event) {
         && point.x() < left + side && point.y() < top + side;
     const int fromFile = dragStartFile_;
     const int fromRank = dragStartRank_;
-    const int toFile = inside ? std::clamp((point.x() - left) * 8 / side, 0, 7) : -1;
-    const int toRank = inside ? std::clamp((point.y() - top) * 8 / side, 0, 7) : -1;
+    int toFile = inside ? std::clamp((point.x() - left) * 8 / side, 0, 7) : -1;
+    int toRank = inside ? std::clamp((point.y() - top) * 8 / side, 0, 7) : -1;
+    if (inside && flipped_) { toFile = 7 - toFile; toRank = 7 - toRank; }
     draggedPiece_ = QChar();
     update();
     if (inside && (fromFile != toFile || fromRank != toRank))
