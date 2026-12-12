@@ -5,6 +5,7 @@
 #include <QHash>
 #include <QPixmap>
 #include <QSizePolicy>
+#include <QFont>
 #include <algorithm>
 namespace chesslab::ui {
 namespace {
@@ -29,6 +30,17 @@ ChessBoardWidget::ChessBoardWidget(QWidget* parent):QWidget(parent) {
     setMinimumSize(0,0);
     placement_=QStringLiteral("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR");
 }
+QSize ChessBoardWidget::sizeHint() const { return QSize(640, 640); }
+
+QSize ChessBoardWidget::minimumSizeHint() const { return QSize(320, 320); }
+
+void ChessBoardWidget::setBoardStyle(const ChessBoardStyle& style) {
+    style_ = style;
+    style_.pieceScale = std::clamp(style_.pieceScale, 0.60, 0.95);
+    style_.coordinateFontSize = std::clamp(style_.coordinateFontSize, 7, 16);
+    update();
+}
+
 void ChessBoardWidget::setFen(const std::string& fen) {
     const auto separator=fen.find(' ');
     const QString placement=QString::fromStdString(fen.substr(0,separator));
@@ -48,13 +60,13 @@ void ChessBoardWidget::paintEvent(QPaintEvent*) {
     const int side=std::min(width(),height());
     const int left=(width()-side)/2, top=(height()-side)/2;
     const qreal cell=static_cast<qreal>(side)/8.0;
-    painter.fillRect(rect(),QColor("#0f141b"));
+    painter.fillRect(rect(),style_.background);
     const auto ranks=placement_.split(QLatin1Char('/'));
     if(ranks.size()!=8) return;
     for(int row=0;row<8;++row)
         for(int col=0;col<8;++col) {
             const QRectF square(left+col*cell,top+row*cell,cell,cell);
-            painter.fillRect(square,((row+col)%2)==0?QColor("#d9dfd1"):QColor("#718b73"));
+            painter.fillRect(square,((row+col)%2)==0?style_.lightSquare:style_.darkSquare);
         }
     for(int row=0;row<8;++row) {
         int col=0;
@@ -62,7 +74,7 @@ void ChessBoardWidget::paintEvent(QPaintEvent*) {
             if(token.isDigit()) { col+=token.digitValue(); continue; }
             if(col>=8) break;
             const QRectF square(left+col*cell,top+row*cell,cell,cell);
-            const qreal pieceSide=cell*0.82;
+            const qreal pieceSide=cell*style_.pieceScale;
             const QRectF target(square.center().x()-pieceSide/2,
                                 square.center().y()-pieceSide/2,pieceSide,pieceSide);
             const auto pixmap=piecePixmap(token);
@@ -70,10 +82,10 @@ void ChessBoardWidget::paintEvent(QPaintEvent*) {
             ++col;
         }
     }
-    painter.setFont(QFont(QStringLiteral("Segoe UI"),10,QFont::DemiBold));
+    painter.setFont(QFont(QStringLiteral("Segoe UI"),style_.coordinateFontSize,QFont::DemiBold));
     for(int row=0;row<8;++row) {
         const bool light=((row+0)%2)==0;
-        painter.setPen(light?QColor("#405b43"):QColor("#f4f6ef"));
+        painter.setPen(light?style_.lightCoordinate:style_.darkCoordinate);
         const QRectF square(left,top+row*cell,cell,cell);
         painter.drawText(square.adjusted(4,2,-2,-2),Qt::AlignLeft|Qt::AlignTop,QString::number(8-row));
     }
@@ -84,7 +96,7 @@ void ChessBoardWidget::paintEvent(QPaintEvent*) {
         painter.drawText(square.adjusted(2,2,-4,-3),Qt::AlignRight|Qt::AlignBottom,
                          QString(QChar('a'+col)));
     }
-    painter.setPen(QPen(QColor("#303946"),1));
+    painter.setPen(QPen(style_.border,1));
     painter.setBrush(Qt::NoBrush);
     painter.drawRect(QRectF(left+0.5,top+0.5,side-1.0,side-1.0));
 }
