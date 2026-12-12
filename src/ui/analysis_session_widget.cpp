@@ -18,6 +18,10 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QTableWidget>
+#include <QTableWidgetItem>
+#include <QHeaderView>
+#include <QShowEvent>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSizePolicy>
@@ -57,10 +61,8 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     setMinimumSize(900, 620);
     setAutoFillBackground(true);
     setStyleSheet(workspaceStyleSheet() + QStringLiteral(R"(
-        QPushButton#analyseButton { background:#263342; border-color:#465364; color:#e6eaf0; }
-        QPushButton#analyseButton:hover { background:#303d4d; }
-        QPushButton#stopButton { background:#202a36; border-color:#394454; color:#c9d1d9; }
-        QPushButton#stopButton:hover { background:#2a3645; }
+        QPushButton#pauseResumeButton { background:#263342; border-color:#465364; color:#e6eaf0; }
+        QPushButton#pauseResumeButton:hover { background:#303d4d; }
     )"));
 
     auto* root = new QVBoxLayout(this);
@@ -137,15 +139,15 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     engineLayout->addLayout(limits);
 
     auto* buttons=new QHBoxLayout;
-    analyseButton_=new QPushButton(QStringLiteral("Analyse"),engineCard);
-    analyseButton_->setObjectName(QStringLiteral("analyseButton")); analyseButton_->setFixedHeight(38);
-    stopButton_=new QPushButton(QStringLiteral("Stop"),engineCard);
-    stopButton_->setObjectName(QStringLiteral("stopButton")); stopButton_->setFixedSize(84,38); stopButton_->setEnabled(false);
-    buttons->addWidget(analyseButton_,1); buttons->addWidget(stopButton_);
+    pauseResumeButton_=new QPushButton(QStringLiteral("▶  Resume"),engineCard);
+    pauseResumeButton_->setObjectName(QStringLiteral("pauseResumeButton")); pauseResumeButton_->setFixedHeight(38);
+    buttons->addWidget(pauseResumeButton_,1);
     engineLayout->addLayout(buttons);
     sideLayout->addWidget(engineCard);
-    connect(analyseButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::startAnalysis);
-    connect(stopButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::stopAnalysis);
+    connect(pauseResumeButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::toggleAnalysis);
+    connect(engineBox_,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){
+        if(engine_ && engine_->isRunning()) startAnalysis();
+    });
 
     auto* historyCard = new QFrame(side);
     historyCard->setObjectName(QStringLiteral("analysisCard"));
@@ -229,11 +231,19 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     auto* pvHeading=new QLabel(QStringLiteral("PRINCIPAL VARIATION"),pvPanel);
     pvHeading->setStyleSheet(QStringLiteral("color:#7d8590;font-size:8pt;font-weight:400;"));
     pvLayout->addWidget(pvHeading);
-    pvLabel_=new QLabel(QStringLiteral("PV lines will appear here."),pvPanel);
-    pvLabel_->setWordWrap(true);
-    pvLabel_->setAlignment(Qt::AlignTop|Qt::AlignLeft);
-    pvLabel_->setStyleSheet(QStringLiteral("background:transparent;border:0;color:#d8dee8;font-size:9pt;font-family:'Consolas','Cascadia Mono',monospace;"));
-    pvLayout->addWidget(pvLabel_,1);
+    linesTable_=new QTableWidget(0,4,pvPanel);
+    linesTable_->setHorizontalHeaderLabels({QStringLiteral("#"),QStringLiteral("Eval"),QStringLiteral("Depth"),QStringLiteral("Principal variation")});
+    linesTable_->verticalHeader()->hide();
+    linesTable_->horizontalHeader()->setSectionResizeMode(0,QHeaderView::ResizeToContents);
+    linesTable_->horizontalHeader()->setSectionResizeMode(1,QHeaderView::ResizeToContents);
+    linesTable_->horizontalHeader()->setSectionResizeMode(2,QHeaderView::ResizeToContents);
+    linesTable_->horizontalHeader()->setSectionResizeMode(3,QHeaderView::Stretch);
+    linesTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    linesTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
+    linesTable_->setSelectionMode(QAbstractItemView::SingleSelection);
+    linesTable_->setAlternatingRowColors(true);
+    linesTable_->setStyleSheet(QStringLiteral("QTableWidget{background:#141b24;border:1px solid #2a3340;color:#d8dee8;gridline-color:#2a3340;alternate-background-color:#19222d;} QHeaderView::section{background:#202a36;color:#9aa4b2;border:0;padding:6px;} QTableWidget::item{padding:6px;} QTableWidget::item:selected{background:#34465b;}"));
+    pvLayout->addWidget(linesTable_,1);
     outputLayout->addWidget(pvPanel,1);
     sideLayout->addWidget(outputCard,1);
     statusLabel_=new QLabel(QStringLiteral("Load a position and choose an engine to begin."),this);
@@ -243,6 +253,16 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     root->addWidget(statusLabel_);
     connect(loadPositionButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::loadPosition);
     loadPosition();
+}
+
+void AnalysisSessionWidget::showEvent(QShowEvent* event)
+{
+    QWidget::showEvent(event);
+    if (!autoStartAttempted_ || !engine_ || !engine_->isRunning()) {
+        autoStartAttempted_ = true;
+        if (registry_ && !registry_->profiles().empty()) startAnalysis();
+        else statusLabel_->setText(QStringLiteral("Import an engine in Engines to begin live analysis."));
+    }
 }
 
 AnalysisSessionWidget::~AnalysisSessionWidget()
@@ -280,7 +300,32 @@ void AnalysisSessionWidget::loadPosition()
     depthLabel_->setText(QStringLiteral("—"));
     nodesValueLabel_->setText(QStringLiteral("—"));
     npsValueLabel_->setText(QStringLiteral("—"));
-    pvLabel_->setText(QStringLiteral("PV lines will appear here."));
+    linesTable_->setRowCount(0);
+    analysisLines_.clear();
+}
+
+void AnalysisSessionWidget::toggleAnalysis()
+{
+    if (paused_) { resumeAnalysis(); return; }
+    if (engine_ && engine_->isRunning()) {
+        paused_ = true;
+        engine_->stopSearch();
+        pauseResumeButton_->setText(QStringLiteral("▶  Resume"));
+        statusLabel_->setText(QStringLiteral("Pausing analysis…"));
+    } else startAnalysis();
+}
+
+void AnalysisSessionWidget::resumeAnalysis()
+{
+    if (!engine_ || !engine_->isRunning()) { paused_ = false; startAnalysis(); return; }
+    paused_ = false;
+    setBusy(true);
+    pauseResumeButton_->setText(QStringLiteral("Ⅱ  Pause"));
+    engine_->setPositionFen(position_.fen());
+    uci::GoLimits limits;
+    limits.infinite = true;
+    engine_->go(limits);
+    statusLabel_->setText(QStringLiteral("Analysis running…"));
 }
 
 void AnalysisSessionWidget::startAnalysis()
@@ -301,6 +346,9 @@ void AnalysisSessionWidget::startAnalysis()
     position_ = candidate;
     renderBoard(position_.fen());
 
+    paused_ = false;
+    analysisLines_.clear();
+    linesTable_->setRowCount(0);
     if (engine_) {
         delete engine_;
         engine_ = nullptr;
@@ -318,14 +366,21 @@ void AnalysisSessionWidget::startAnalysis()
         waitingForReady_ = false;
         engine_->setPositionFen(position_.fen());
         uci::GoLimits limits;
-        limits.depth = depthInput_->value();
+        limits.infinite = true;
         engine_->go(limits);
+        pauseResumeButton_->setText(QStringLiteral("Ⅱ  Pause"));
         statusLabel_->setText(QStringLiteral("Analysis running…"));
     });
     connect(engine_, &uci::EngineProcess::infoReceived,
             this, &AnalysisSessionWidget::showInfo);
     connect(engine_, &uci::EngineProcess::bestMoveReceived, this,
             [this](const uci::BestMove& best) {
+                if (paused_) {
+                    statusLabel_->setText(QStringLiteral("Analysis paused."));
+                    setBusy(false);
+                    pauseResumeButton_->setText(QStringLiteral("▶  Resume"));
+                    return;
+                }
                 statusLabel_->setText(QStringLiteral("Search finished. Best move: %1")
                                       .arg(QString::fromStdString(best.move)));
                 setBusy(false);
@@ -349,22 +404,14 @@ void AnalysisSessionWidget::startAnalysis()
     engine_->start(profile.program,profile.arguments);
 }
 
-void AnalysisSessionWidget::stopAnalysis()
-{
-    if (engine_ && engine_->isRunning()) {
-        engine_->stopSearch();
-        statusLabel_->setText(QStringLiteral("Stopping analysis…"));
-    }
-}
-
 void AnalysisSessionWidget::setBusy(bool busy)
 {
     boardWidget_->setInteractive(!busy);
     moveList_->setEnabled(!busy);
     previousMoveButton_->setEnabled(!busy && historyIndex_ > 0);
     nextMoveButton_->setEnabled(!busy && historyIndex_ + 1 < static_cast<int>(positionHistory_.size()));
-    analyseButton_->setEnabled(!busy);
-    stopButton_->setEnabled(busy);
+    pauseResumeButton_->setEnabled(true);
+    if (busy && !paused_) pauseResumeButton_->setText(QStringLiteral("Ⅱ  Pause"));
     engineBox_->setEnabled(!busy);
     fenInput_->setEnabled(!busy);
     loadPositionButton_->setEnabled(!busy);
@@ -374,13 +421,19 @@ void AnalysisSessionWidget::setBusy(bool busy)
 
 void AnalysisSessionWidget::showInfo(const uci::EngineInfo& info)
 {
-    if (info.score) evaluationLabel_->setText(analysisScore(info));
+    const int lineNumber = info.multiPv.value_or(1);
+    analysisLines_[lineNumber] = info;
+    if (info.score) {
+        auto scoreInfo = info;
+        if (!position_.whiteToMove()) scoreInfo.score->value = -scoreInfo.score->value;
+        evaluationLabel_->setText(analysisScore(scoreInfo));
+    }
     QString metrics;
     if (info.depth) metrics += QStringLiteral("Depth  %1").arg(*info.depth);
     if (info.depth) depthLabel_->setText(QString::number(*info.depth));
     if (info.nodes) nodesValueLabel_->setText(QString::number(*info.nodes));
     if (info.nodesPerSecond) npsValueLabel_->setText(QString::number(*info.nodesPerSecond));
-    if (info.multiPv) engineName_->setText(QStringLiteral("Line %1").arg(*info.multiPv));
+    engineName_->setText(QStringLiteral("%1 lines").arg(std::max(1,multiPvInput_->value())));
 
     // UCI engines report PV moves in coordinate notation (e2e4). Convert
     // each move against a copy of the root position so SAN disambiguation,
@@ -408,7 +461,20 @@ void AnalysisSessionWidget::showInfo(const uci::EngineInfo& info)
         firstPvMove = false;
     }
     if (!moves.isEmpty()) {
-        pvLabel_->setText(moves.mid(0, 24).join(QLatin1Char(' ')));
+        const int row = lineNumber - 1;
+        while (linesTable_->rowCount() <= row) linesTable_->insertRow(linesTable_->rowCount());
+        auto setCell = [this,row](int column,const QString& value) {
+            auto* item = linesTable_->item(row,column);
+            if (!item) { item = new QTableWidgetItem; linesTable_->setItem(row,column,item); }
+            item->setText(value);
+        };
+        QString lineScore = QStringLiteral("—");
+        if (info.score) { auto score = *info.score; if (!position_.whiteToMove()) score.value = -score.value; lineScore = analysisScore(uci::EngineInfo{.score=score}); }
+        setCell(0,QString::number(lineNumber));
+        setCell(1,lineScore);
+        setCell(2,info.depth ? QString::number(*info.depth) : QStringLiteral("—"));
+        setCell(3,moves.mid(0,24).join(QLatin1Char(' ')));
+        linesTable_->setRowHeight(row,34);
     }
 }
 
@@ -488,8 +554,10 @@ void AnalysisSessionWidget::handleBoardMoveRequested(int fromFile, int fromRank,
     depthLabel_->setText(QStringLiteral("—"));
     nodesValueLabel_->setText(QStringLiteral("—"));
     npsValueLabel_->setText(QStringLiteral("—"));
-    pvLabel_->setText(QStringLiteral("PV lines will appear here."));
-    statusLabel_->setText(QStringLiteral("Position updated. Select an engine and analyse when ready."));
+    linesTable_->setRowCount(0);
+    analysisLines_.clear();
+    statusLabel_->setText(QStringLiteral("Position updated. Live analysis will restart."));
+    if (engine_ && engine_->isRunning()) startAnalysis();
 }
 
 void AnalysisSessionWidget::navigateHistory(int index)
@@ -513,8 +581,10 @@ void AnalysisSessionWidget::navigateHistory(int index)
     depthLabel_->setText(QStringLiteral("—"));
     nodesValueLabel_->setText(QStringLiteral("—"));
     npsValueLabel_->setText(QStringLiteral("—"));
-    pvLabel_->setText(QStringLiteral("PV lines will appear here."));
+    linesTable_->setRowCount(0);
+    analysisLines_.clear();
     statusLabel_->setText(QStringLiteral("Viewing history position %1 of %2.").arg(index).arg(positionHistory_.size() - 1));
+    if (engine_ && engine_->isRunning()) startAnalysis();
     refreshHistoryControls();
 }
 

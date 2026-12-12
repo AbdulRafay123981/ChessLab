@@ -5,6 +5,8 @@
 #include "chesslab/uci/engine_process.hpp"
 
 #include <QWidget>
+#include <QShowEvent>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -27,7 +29,10 @@ public:
     ~AnalysisSessionWidget() override;
 
 private:
+    void showEvent(QShowEvent* event) override;
     void loadPosition();
+    void toggleAnalysis();
+    void resumeAnalysis();
     void startAnalysis();
     void stopAnalysis();
     void renderBoard(const std::string& fen);
@@ -47,15 +52,14 @@ private:
     QSpinBox* multiPvInput_ = nullptr;
     QPushButton* engineBrowseButton_ = nullptr;
     QPushButton* loadPositionButton_ = nullptr;
-    QPushButton* analyseButton_ = nullptr;
-    QPushButton* stopButton_ = nullptr;
+    QPushButton* pauseResumeButton_ = nullptr;
     QLabel* engineName_ = nullptr;
     QLabel* statusLabel_ = nullptr;
     QLabel* evaluationLabel_ = nullptr;
     QLabel* depthLabel_ = nullptr;
     QLabel* nodesValueLabel_ = nullptr;
     QLabel* npsValueLabel_ = nullptr;
-    QLabel* pvLabel_ = nullptr;
+    class QTableWidget* linesTable_ = nullptr;
     ChessBoardWidget* boardWidget_ = nullptr;
     QListWidget* moveList_ = nullptr;
     QPushButton* previousMoveButton_ = nullptr;
@@ -64,6 +68,9 @@ private:
     chess::Position position_;
     uci::EngineProcess* engine_ = nullptr;
     bool waitingForReady_ = false;
+    bool paused_ = false;
+    bool autoStartAttempted_ = false;
+    std::map<int, uci::EngineInfo> analysisLines_;
     int selectedSquare_ = -1;
     std::string lastMoveUci_;
     std::vector<chess::Position> positionHistory_;
