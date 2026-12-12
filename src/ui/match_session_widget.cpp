@@ -400,8 +400,22 @@ void MatchSessionWidget::handleMatchFinished(const match::MatchResult& result)
     case chess::GameOutcome::BlackWins: outcome = QStringLiteral("Black wins"); break;
     case chess::GameOutcome::Draw: outcome = QStringLiteral("Draw"); break;
     case chess::GameOutcome::Ongoing: outcome = QStringLiteral("Match ended"); break;
+    case chess::GameOutcome::NoResult: outcome = QStringLiteral("No result"); break;
     }
-    statusLabel_->setText(QStringLiteral("%1  ·  %2 moves").arg(outcome).arg(result.moves.size()));
+    QString ending;
+    switch (result.reason) {
+    case match::MatchEndReason::Aborted: ending = QStringLiteral("Stopped"); break;
+    case match::MatchEndReason::EngineError: ending = QStringLiteral("Engine failure"); break;
+    case match::MatchEndReason::IllegalMove: ending = QStringLiteral("Illegal engine move"); break;
+    case match::MatchEndReason::Checkmate: ending = QStringLiteral("Checkmate"); break;
+    case match::MatchEndReason::Stalemate: ending = QStringLiteral("Stalemate"); break;
+    case match::MatchEndReason::InsufficientMaterial: ending = QStringLiteral("Insufficient material"); break;
+    case match::MatchEndReason::SeventyFiveMoveRule: ending = QStringLiteral("75-move rule"); break;
+    case match::MatchEndReason::FivefoldRepetition: ending = QStringLiteral("Fivefold repetition"); break;
+    case match::MatchEndReason::Timeout: ending = QStringLiteral("Time expired"); break;
+    }
+    statusLabel_->setText(QStringLiteral("%1  ·  %2  ·  %3 moves")
+        .arg(outcome, ending).arg(result.moves.size()));
     renderBoard(result.finalFen);
     refreshClocks();
 }

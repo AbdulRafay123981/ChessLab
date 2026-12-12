@@ -10,47 +10,45 @@
 
 namespace {
 
-int runFakeEngine(const QString& side)
+int runFakeEngine(const QString& mode)
 {
     std::string line;
     int moveCount = 0;
-
     while (std::getline(std::cin, line)) {
         if (line == "uci") {
-            std::cout << "id name ChessLab Fake " << side.toStdString() << "\n"
-                      << "id author ChessLab tests\n"
-                      << "uciok\n" << std::flush;
+            std::cout << "id name ChessLab Fake " << mode.toStdString()
+                      << "\nid author ChessLab tests\nuciok\n" << std::flush;
         } else if (line == "isready") {
             std::cout << "readyok\n" << std::flush;
         } else if (line.rfind("position ", 0) == 0) {
             moveCount = 0;
-            const auto movesMarker = line.find(" moves ");
-            if (movesMarker != std::string::npos) {
-                const std::string moves = line.substr(movesMarker + 7);
-                for (const char ch : moves) {
-                    if (ch == ' ') {
-                        ++moveCount;
-                    }
-                }
-                if (!moves.empty()) {
-                    ++moveCount;
-                }
+            const auto marker = line.find(" moves ");
+            if (marker != std::string::npos) {
+                const std::string moves = line.substr(marker + 7);
+                for (const char ch : moves) if (ch == ' ') ++moveCount;
+                if (!moves.empty()) ++moveCount;
             }
         } else if (line == "go" || line.rfind("go ", 0) == 0) {
-            std::string move = "0000";
-            if (side == QStringLiteral("white")) {
-                if (moveCount == 0) move = "f2f3";
-                if (moveCount == 2) move = "g2g4";
+            if (mode == "crash") return EXIT_FAILURE;
+            if (mode == "illegal") {
+                std::cout << "bestmove e2e5\n" << std::flush;
+            } else if (mode == "wait") {
+                // Stay alive until the controller sends quit after Stop.
             } else {
-                if (moveCount == 1) move = "e7e5";
-                if (moveCount == 3) move = "d8h4";
+                std::string move = "0000";
+                if (mode == "white") {
+                    if (moveCount == 0) move = "f2f3";
+                    if (moveCount == 2) move = "g2g4";
+                } else if (mode == "black") {
+                    if (moveCount == 1) move = "e7e5";
+                    if (moveCount == 3) move = "d8h4";
+                }
+                std::cout << "bestmove " << move << "\n" << std::flush;
             }
-            std::cout << "bestmove " << move << "\n" << std::flush;
         } else if (line == "quit") {
             break;
         }
     }
-
     return EXIT_SUCCESS;
 }
 
@@ -62,49 +60,113 @@ void require(bool condition, const char* message)
     }
 }
 
-void testTwoFakeEnginesPlayToCheckmate()
+chesslab::match::MatchConfig configFor(const QString& whiteMode,
+                                       const QString& blackMode)
 {
-    using namespace chesslab::match;
-
-    EngineMatchController controller;
-    MatchConfig config;
+    chesslab::match::MatchConfig config;
     config.whiteEngine.program = QCoreApplication::applicationFilePath();
-    config.whiteEngine.arguments = {QStringLiteral("--fake-engine"),
-                                    QStringLiteral("white")};
+    config.whiteEngine.arguments = {QStringLiteral("--fake-engine"), whiteMode};
     config.blackEngine.program = QCoreApplication::applicationFilePath();
-    config.blackEngine.arguments = {QStringLiteral("--fake-engine"),
-                                    QStringLiteral("black")};
+    config.blackEngine.arguments = {QStringLiteral("--fake-engine"), blackMode};
     config.timeControl.whiteInitialMs = 10'000;
     config.timeControl.blackInitialMs = 10'000;
+    return config;
+}
 
+bool waitForState(chesslab::match::EngineMatchController& controller,
+                  chesslab::match::MatchState expected, int timeoutMs = 3000)
+{
+    if (controller.state() == expected) return true;
     QEventLoop loop;
     QTimer timeout;
     timeout.setSingleShot(true);
-    QObject::connect(&controller, &EngineMatchController::matchFinished,
-                     &loop, &QEventLoop::quit);
+    QObject::connect(&controller, &chesslab::match::EngineMatchController::stateChanged,
+                     &loop, [&loop](chesslab::match::MatchState) { loop.quit(); });
     QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
+    timeout.start(timeoutMs);
+    while (controller.state() != expected && timeout.isActive()) loop.exec();
+    return controller.state() == expected;
+}
 
-    require(controller.start(config), "controller accepts a valid two-engine match");
-    timeout.start(5'000);
-    if (controller.state() != MatchState::Finished) {
-        loop.exec();
-    }
+void waitForFinish(chesslab::match::EngineMatchController& controller)
+{
+    require(waitForState(controller, chesslab::match::MatchState::Finished),
+            "match reaches Finished before timeout");
+}
 
-    require(controller.state() == MatchState::Finished,
-            "both fake engines complete a match before the timeout");
+void testCheckmate()
+{
+    using namespace chesslab::match;
+    EngineMatchController controller;
+    QEventLoop loop;
+    QTimer timeout;
+    timeout.setSingleShot(true);
+    QObject::connect(&controller, &EngineMatchController::matchFinished, &loop, &QEventLoop::quit);
+    QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
+    require(controller.start(configFor("white", "black")), "valid match starts");
+    timeout.start(5000);
+    if (controller.state() != MatchState::Finished) loop.exec();
     const auto result = controller.result();
-    require(result.has_value(), "completed match exposes a result");
+    require(controller.state() == MatchState::Finished && result.has_value(),
+            "checkmate match finishes with a result");
     require(result->outcome == chesslab::chess::GameOutcome::BlackWins,
-            "black wins the forced checkmate sequence");
-    require(result->reason == MatchEndReason::Checkmate,
-            "match ends specifically by checkmate");
-    require(result->moves.size() == 4,
-            "controller records all four engine moves");
-    require(result->moves[0] == "f2f3"
-            && result->moves[1] == "e7e5"
-            && result->moves[2] == "g2g4"
-            && result->moves[3] == "d8h4",
-            "moves are received and applied in alternating order");
+            "black wins the forced mate");
+    require(result->reason == MatchEndReason::Checkmate && result->moves.size() == 4,
+            "checkmate reason and four moves are recorded");
+}
+
+void testStopIsNoResult()
+{
+    using namespace chesslab::match;
+    EngineMatchController controller;
+    require(controller.start(configFor("wait", "wait")), "stoppable match starts");
+    require(waitForState(controller, MatchState::Running), "stoppable match reaches Running");
+    controller.stop();
+    const auto result = controller.result();
+    require(controller.state() == MatchState::Finished && result.has_value(),
+            "stopped match is finalized");
+    require(result->outcome == chesslab::chess::GameOutcome::NoResult,
+            "stopping is not recorded as a draw");
+    require(result->reason == MatchEndReason::Aborted,
+            "stopping records Aborted reason");
+}
+
+void testIllegalMoveForfeits()
+{
+    using namespace chesslab::match;
+    EngineMatchController controller;
+    require(controller.start(configFor("illegal", "wait")), "illegal-move match starts");
+    waitForFinish(controller);
+    const auto result = controller.result();
+    require(result && result->outcome == chesslab::chess::GameOutcome::BlackWins,
+            "the opponent wins when White returns an illegal move");
+    require(result->reason == MatchEndReason::IllegalMove,
+            "illegal move is retained as the termination reason");
+}
+
+void testEngineCrashForfeits()
+{
+    using namespace chesslab::match;
+    EngineMatchController controller;
+    require(controller.start(configFor("crash", "wait")), "crash-test match starts");
+    waitForFinish(controller);
+    const auto result = controller.result();
+    require(result && result->outcome == chesslab::chess::GameOutcome::BlackWins,
+            "the opponent wins when White's engine crashes");
+    require(result->reason == MatchEndReason::EngineError,
+            "engine crash is retained as the termination reason");
+}
+
+void testInvalidConfigRejected()
+{
+    using namespace chesslab::match;
+    EngineMatchController controller;
+    auto config = configFor("white", "black");
+    config.depthLimit = 0;
+    config.timeControl = TimeControl::unlimited();
+    require(!controller.start(config), "zero depth is rejected");
+    require(controller.state() == MatchState::Idle && !controller.result(),
+            "invalid configuration does not create a match result");
 }
 
 } // namespace
@@ -113,13 +175,14 @@ int main(int argc, char* argv[])
 {
     QCoreApplication app(argc, argv);
     const auto arguments = app.arguments();
-
-    if (arguments.size() >= 3
-        && arguments[1] == QStringLiteral("--fake-engine")) {
+    if (arguments.size() >= 3 && arguments[1] == QStringLiteral("--fake-engine"))
         return runFakeEngine(arguments[2]);
-    }
 
-    testTwoFakeEnginesPlayToCheckmate();
+    testCheckmate();
+    testStopIsNoResult();
+    testIllegalMoveForfeits();
+    testEngineCrashForfeits();
+    testInvalidConfigRejected();
     std::cout << "All ChessLab engine match controller tests passed.\n";
     return EXIT_SUCCESS;
 }

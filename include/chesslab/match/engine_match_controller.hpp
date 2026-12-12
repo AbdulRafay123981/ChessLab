@@ -107,7 +107,8 @@ private:
     void handleBestMove(Side side, const uci::BestMove& bestMove);
     void checkClock();
     void finish(chess::GameOutcome outcome, MatchEndReason reason);
-    void fail(const QString& message);
+    void fail(const QString& message, MatchEndReason reason = MatchEndReason::EngineError,
+              std::optional<Side> offendingSide = std::nullopt);
     [[nodiscard]] uci::GoLimits makeGoLimits() const;
 
     std::array<uci::EngineProcess*, 2> engines_{};

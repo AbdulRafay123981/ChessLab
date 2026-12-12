@@ -16,7 +16,8 @@ enum class GameOutcome {
     Ongoing,
     WhiteWins,
     BlackWins,
-    Draw
+    Draw,
+    NoResult
 };
 
 enum class GameEndReason {
