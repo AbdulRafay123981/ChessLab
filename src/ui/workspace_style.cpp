@@ -27,11 +27,11 @@ QString workspaceStyleSheet()
             color: #9aa4b2; background: #171d26;
         }
         QLineEdit::placeholder { color: #7d8590; }
-        QComboBox::drop-down { width: 0; border: 0; }
+        QComboBox::drop-down { width: 22px; border: 0; }
         QComboBox QAbstractItemView {
             background: #1a212c; color: #e6eaf0; selection-background-color: #315b42;
         }
-        QSpinBox::up-button, QSpinBox::down-button { width: 0; height: 0; border: 0; }
+        QSpinBox::up-button, QSpinBox::down-button { width: 18px; border: 0; }
 
         QPushButton {
             background: #202a36; color: #e6eaf0; border: 1px solid #394454;

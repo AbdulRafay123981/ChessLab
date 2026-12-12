@@ -1,5 +1,6 @@
 #include "chesslab/ui/chess_board_widget.hpp"
 #include <QPainter>
+#include <QMouseEvent>
 #include <QPaintEvent>
 #include <QSvgRenderer>
 #include <QHash>
@@ -34,6 +35,31 @@ QSize ChessBoardWidget::sizeHint() const { return QSize(640, 640); }
 
 QSize ChessBoardWidget::minimumSizeHint() const { return QSize(320, 320); }
 
+void ChessBoardWidget::setInteractive(bool interactive) {
+    interactive_ = interactive;
+    setCursor(interactive ? Qt::PointingHandCursor : Qt::ArrowCursor);
+}
+
+void ChessBoardWidget::setSelectedSquare(int file, int rank) {
+    selectedFile_ = file;
+    selectedRank_ = rank;
+    update();
+}
+
+void ChessBoardWidget::mousePressEvent(QMouseEvent* event) {
+    if (!interactive_ || event->button() != Qt::LeftButton) {
+        QWidget::mousePressEvent(event);
+        return;
+    }
+    const int side = std::min(width(), height());
+    const int left = (width() - side) / 2;
+    const int top = (height() - side) / 2;
+    const QPoint point = event->pos();
+    if (point.x() < left || point.y() < top || point.x() >= left + side || point.y() >= top + side) return;
+    emit squareClicked(std::clamp((point.x() - left) * 8 / side, 0, 7),
+                       std::clamp((point.y() - top) * 8 / side, 0, 7));
+}
+
 void ChessBoardWidget::setBoardStyle(const ChessBoardStyle& style) {
     style_ = style;
     style_.pieceScale = std::clamp(style_.pieceScale, 0.60, 0.95);
@@ -67,6 +93,7 @@ void ChessBoardWidget::paintEvent(QPaintEvent*) {
         for(int col=0;col<8;++col) {
             const QRectF square(left+col*cell,top+row*cell,cell,cell);
             painter.fillRect(square,((row+col)%2)==0?style_.lightSquare:style_.darkSquare);
+            if (col == selectedFile_ && row == selectedRank_) painter.fillRect(square, QColor(246, 230, 80, 115));
         }
     for(int row=0;row<8;++row) {
         int col=0;

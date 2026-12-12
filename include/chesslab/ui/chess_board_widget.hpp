@@ -4,6 +4,8 @@
 #include <QSize>
 #include <QWidget>
 
+class QMouseEvent;
+
 #include <string>
 
 namespace chesslab::ui {
@@ -11,12 +13,12 @@ namespace chesslab::ui {
 // One shared visual configuration keeps every board presentation consistent.
 struct ChessBoardStyle {
     QColor background{QStringLiteral("#0f141b")};
-    QColor lightSquare{QStringLiteral("#d9dfd1")};
-    QColor darkSquare{QStringLiteral("#718b73")};
-    QColor lightCoordinate{QStringLiteral("#405b43")};
-    QColor darkCoordinate{QStringLiteral("#f4f6ef")};
+    QColor lightSquare{QStringLiteral("#f0d9b5")};
+    QColor darkSquare{QStringLiteral("#b58863")};
+    QColor lightCoordinate{QStringLiteral("#795638")};
+    QColor darkCoordinate{QStringLiteral("#f7ead7")};
     QColor border{QStringLiteral("#303946")};
-    qreal pieceScale = 0.82;
+    qreal pieceScale = 0.90;
     int coordinateFontSize = 10;
 };
 
@@ -27,18 +29,27 @@ public:
     explicit ChessBoardWidget(QWidget* parent = nullptr);
 
     void setFen(const std::string& fen);
+    void setInteractive(bool interactive);
+    void setSelectedSquare(int file, int rank);
     void setBoardStyle(const ChessBoardStyle& style);
     [[nodiscard]] const ChessBoardStyle& boardStyle() const { return style_; }
 
     [[nodiscard]] QSize sizeHint() const override;
     [[nodiscard]] QSize minimumSizeHint() const override;
 
+signals:
+    void squareClicked(int file, int rank);
+
 protected:
     void paintEvent(QPaintEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
 
 private:
     QString placement_;
     ChessBoardStyle style_;
+    bool interactive_ = false;
+    int selectedFile_ = -1;
+    int selectedRank_ = -1;
 };
 
 } // namespace chesslab::ui

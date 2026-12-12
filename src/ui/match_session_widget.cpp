@@ -143,7 +143,7 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
         QStringLiteral("Rapid   ·  10+0"),QStringLiteral("Rapid   ·  15+10")});
     timeControlBox_->setCurrentIndex(3); timeControlBox_->setFixedHeight(34);
     timeRow->addWidget(timeLabel); timeRow->addWidget(timeControlBox_,1);
-    auto* browseSpacer = new QWidget(setup); browseSpacer->setFixedWidth(72);
+    auto* browseSpacer = new QWidget(setup); browseSpacer->setFixedWidth(72); browseSpacer->setStyleSheet(QStringLiteral("background:transparent;border:0;"));
     timeRow->addWidget(browseSpacer);
     setupLayout->addLayout(timeRow);
     auto* actions=new QHBoxLayout;

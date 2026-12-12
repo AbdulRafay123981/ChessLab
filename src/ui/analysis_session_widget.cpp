@@ -70,6 +70,9 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
 
     auto* boardHost = new BoardStageWidget(boardColumn);
     boardWidget_ = boardHost->board();
+    boardWidget_->setInteractive(true);
+    connect(boardWidget_, &ChessBoardWidget::squareClicked, this,
+            &AnalysisSessionWidget::handleBoardSquareClicked);
     boardLayoutColumn->addWidget(boardHost,1);
 
     auto* fenCard=new QFrame(boardHost);
@@ -222,7 +225,10 @@ void AnalysisSessionWidget::loadPosition()
     }
     position_ = candidate;
     renderBoard(position_.fen());
-    statusLabel_->setText(QStringLiteral("Position loaded. Start an analysis when ready."));
+    boardWidget_->setSelectedSquare(-1, -1);
+    selectedSquare_ = -1;
+    fenInput_->setText(QString::fromStdString(position_.fen()));
+    statusLabel_->setText(QStringLiteral("Position ready. Move pieces freely, or choose an engine to analyse."));
     evaluationLabel_->setText(QStringLiteral("—"));
     depthLabel_->setText(QStringLiteral("—"));
     nodesValueLabel_->setText(QStringLiteral("—"));
@@ -283,6 +289,7 @@ void AnalysisSessionWidget::startAnalysis()
                 if (engine_) setBusy(false);
             });
 
+    boardWidget_->setInteractive(false);
     engineName_->setText(QStringLiteral("Starting engine…"));
     evaluationLabel_->setText(QStringLiteral("—"));
     depthLabel_->setText(QStringLiteral("—"));
@@ -304,6 +311,7 @@ void AnalysisSessionWidget::stopAnalysis()
 
 void AnalysisSessionWidget::setBusy(bool busy)
 {
+    boardWidget_->setInteractive(!busy);
     analyseButton_->setEnabled(!busy);
     stopButton_->setEnabled(busy);
     enginePath_->setEnabled(!busy);
@@ -341,6 +349,44 @@ void AnalysisSessionWidget::showError(const QString& message)
 void AnalysisSessionWidget::renderBoard(const std::string& fen)
 {
     if (boardWidget_) boardWidget_->setFen(fen);
+}
+
+void AnalysisSessionWidget::handleBoardSquareClicked(int file, int rank)
+{
+    const int square = rank * 8 + file;
+    if (selectedSquare_ < 0) {
+        selectedSquare_ = square;
+        boardWidget_->setSelectedSquare(file, rank);
+        return;
+    }
+    const int fromFile = selectedSquare_ % 8;
+    const int fromRank = selectedSquare_ / 8;
+    const QString files = QStringLiteral("abcdefgh");
+    const QString prefix = QStringLiteral("%1%2%3%4")
+        .arg(files.at(fromFile)).arg(8 - fromRank).arg(files.at(file)).arg(8 - rank);
+    std::vector<std::string> candidates;
+    for (const auto& move : position_.legalMovesUci())
+        if (QString::fromStdString(move).startsWith(prefix)) candidates.push_back(move);
+    selectedSquare_ = -1;
+    boardWidget_->setSelectedSquare(-1, -1);
+    if (candidates.empty()) {
+        selectedSquare_ = square;
+        boardWidget_->setSelectedSquare(file, rank);
+        return;
+    }
+    std::string chosen = candidates.front();
+    for (const auto& move : candidates)
+        if (move.size() == 5 && move.back() == 'q') chosen = move;
+    if (!position_.playUci(chosen)) return;
+    const auto fen = position_.fen();
+    renderBoard(fen);
+    fenInput_->setText(QString::fromStdString(fen));
+    evaluationLabel_->setText(QStringLiteral("—"));
+    depthLabel_->setText(QStringLiteral("—"));
+    nodesValueLabel_->setText(QStringLiteral("—"));
+    npsValueLabel_->setText(QStringLiteral("—"));
+    pvLabel_->setText(QStringLiteral("PV lines will appear here."));
+    statusLabel_->setText(QStringLiteral("Position updated. Select an engine and analyse when ready."));
 }
 
 } // namespace chesslab::ui

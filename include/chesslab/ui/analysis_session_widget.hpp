@@ -28,6 +28,7 @@ private:
     void startAnalysis();
     void stopAnalysis();
     void renderBoard(const std::string& fen);
+    void handleBoardSquareClicked(int file, int rank);
     void setBusy(bool busy);
     void showInfo(const uci::EngineInfo& info);
     void showError(const QString& message);
@@ -51,6 +52,7 @@ private:
     chess::Position position_;
     uci::EngineProcess* engine_ = nullptr;
     bool waitingForReady_ = false;
+    int selectedSquare_ = -1;
 };
 
 } // namespace chesslab::ui
