@@ -131,9 +131,8 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
         setupLayout->addLayout(row);
         connect(browse,&QPushButton::clicked,this,callback);
     };
-    QPushButton* whiteBrowse=nullptr; QPushButton* blackBrowse=nullptr;
-    addEngineRow(QStringLiteral("WHITE"),whiteEnginePath_,whiteBrowse,[this]{chooseWhiteEngine();});
-    addEngineRow(QStringLiteral("BLACK"),blackEnginePath_,blackBrowse,[this]{chooseBlackEngine();});
+    addEngineRow(QStringLiteral("WHITE"),whiteEnginePath_,whiteBrowseButton_,[this]{chooseWhiteEngine();});
+    addEngineRow(QStringLiteral("BLACK"),blackEnginePath_,blackBrowseButton_,[this]{chooseBlackEngine();});
     auto* timeRow=new QHBoxLayout;
     timeRow->setSpacing(6);
     auto* timeLabel=new QLabel(QStringLiteral("TIME"),setup); timeLabel->setFixedWidth(48);
@@ -374,6 +373,8 @@ void MatchSessionWidget::setMatchControlsEnabled(bool enabled)
 {
     whiteEnginePath_->setEnabled(enabled);
     blackEnginePath_->setEnabled(enabled);
+    whiteBrowseButton_->setEnabled(enabled);
+    blackBrowseButton_->setEnabled(enabled);
     timeControlBox_->setEnabled(enabled);
     startButton_->setEnabled(enabled);
     stopButton_->setEnabled(!enabled);

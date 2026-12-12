@@ -103,11 +103,11 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     enginePath_=new QLineEdit(engineCard);
     enginePath_->setPlaceholderText(QStringLiteral("Choose a UCI engine executable…"));
     enginePath_->setFixedHeight(36);
-    auto* browse=new QPushButton(QStringLiteral("Browse"),engineCard);
-    browse->setFixedSize(84,36);
-    pathRow->addWidget(enginePath_,1); pathRow->addWidget(browse);
+    engineBrowseButton_=new QPushButton(QStringLiteral("Browse"),engineCard);
+    engineBrowseButton_->setFixedSize(84,36);
+    pathRow->addWidget(enginePath_,1); pathRow->addWidget(engineBrowseButton_);
     engineLayout->addLayout(pathRow);
-    connect(browse,&QPushButton::clicked,this,&AnalysisSessionWidget::chooseEngine);
+    connect(engineBrowseButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::chooseEngine);
 
     auto* limits=new QHBoxLayout;
     limits->setSpacing(12);
@@ -307,6 +307,7 @@ void AnalysisSessionWidget::setBusy(bool busy)
     analyseButton_->setEnabled(!busy);
     stopButton_->setEnabled(busy);
     enginePath_->setEnabled(!busy);
+    engineBrowseButton_->setEnabled(!busy);
     fenInput_->setEnabled(!busy);
     loadPositionButton_->setEnabled(!busy);
     depthInput_->setEnabled(!busy);

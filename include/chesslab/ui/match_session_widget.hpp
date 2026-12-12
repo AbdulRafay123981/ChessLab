@@ -46,6 +46,8 @@ private:
     QLineEdit* whiteEnginePath_ = nullptr;
     QLineEdit* blackEnginePath_ = nullptr;
     QComboBox* timeControlBox_ = nullptr;
+    QPushButton* whiteBrowseButton_ = nullptr;
+    QPushButton* blackBrowseButton_ = nullptr;
     QPushButton* startButton_ = nullptr;
     QPushButton* stopButton_ = nullptr;
     QLabel* statusLabel_ = nullptr;
