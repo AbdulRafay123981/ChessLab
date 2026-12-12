@@ -111,6 +111,50 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     auto* engineTitle=new QLabel(QStringLiteral("Analysis engine"),engineCard);
     engineTitle->setStyleSheet(QStringLiteral("font-size:10pt;font-weight:650;color:#e6eaf0;"));
     engineLayout->addWidget(engineTitle);
+
+    auto* variantRow = new QHBoxLayout;
+    auto* variantColumn = new QVBoxLayout;
+    variantColumn->setSpacing(4);
+    auto* variantLabel = new QLabel(QStringLiteral("VARIANT"), engineCard);
+    variantLabel->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;font-weight:600;"));
+    variantBox_ = new QComboBox(engineCard);
+    variantBox_->addItem(QStringLiteral("Standard"), static_cast<int>(chess::Variant::Standard));
+    variantBox_->addItem(QStringLiteral("Chess960"), static_cast<int>(chess::Variant::Chess960));
+    variantBox_->setFixedHeight(36);
+    variantColumn->addWidget(variantLabel);
+    variantColumn->addWidget(variantBox_);
+    auto* indexColumn = new QVBoxLayout;
+    indexColumn->setSpacing(4);
+    auto* indexLabel = new QLabel(QStringLiteral("960 INDEX"), engineCard);
+    indexLabel->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;font-weight:600;"));
+    chess960IndexInput_ = new QSpinBox(engineCard);
+    chess960IndexInput_->setRange(0, 959);
+    chess960IndexInput_->setValue(518);
+    chess960IndexInput_->setFixedHeight(36);
+    indexColumn->addWidget(indexLabel);
+    indexColumn->addWidget(chess960IndexInput_);
+    variantRow->addLayout(variantColumn, 2);
+    variantRow->addLayout(indexColumn, 1);
+    engineLayout->addLayout(variantRow);
+    chess960IndexInput_->setEnabled(false);
+    connect(variantBox_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int) {
+        const bool chess960 = variantBox_->currentData().toInt()
+            == static_cast<int>(chess::Variant::Chess960);
+        chess960IndexInput_->setEnabled(chess960);
+        if (chess960) {
+            const auto xfen = chess::Position::chess960StartingXfen(chess960IndexInput_->value());
+            fenInput_->setText(QString::fromStdString(xfen));
+        } else {
+            fenInput_->setText(QStringLiteral("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"));
+        }
+        loadPosition();
+    });
+    connect(chess960IndexInput_, qOverload<int>(&QSpinBox::valueChanged), this, [this](int index) {
+        if (variantBox_->currentData().toInt() != static_cast<int>(chess::Variant::Chess960)) return;
+        fenInput_->setText(QString::fromStdString(chess::Position::chess960StartingXfen(index)));
+        loadPosition();
+    });
+
     engineBox_=new QComboBox(engineCard);
     engineBox_->setFixedHeight(36);
     engineLayout->addWidget(engineBox_);
@@ -286,7 +330,8 @@ void AnalysisSessionWidget::loadPosition()
 {
     chess::Position candidate;
     const auto fen = fenInput_->text().trimmed().toStdString();
-    if (!candidate.loadFen(fen)) {
+    const auto variant = static_cast<chess::Variant>(variantBox_->currentData().toInt());
+    if (!candidate.loadFen(fen, variant)) {
         QMessageBox::warning(this, QStringLiteral("Invalid FEN"),
                              QStringLiteral("The FEN could not be loaded. The current board was left unchanged."));
         return;
@@ -371,6 +416,17 @@ void AnalysisSessionWidget::beginSearch()
         return;
     }
     engine_->setOption("MultiPV", std::to_string(multiPvInput_->value()));
+    if (position_.variant() == chess::Variant::Chess960 && !engineSupportsChess960_) {
+        statusLabel_->setText(QStringLiteral("This engine does not support Chess960 (UCI_Chess960)."));
+        desiredSearching_ = false;
+        searchState_ = SearchState::Paused;
+        pauseResumeButton_->setText(QStringLiteral("▶  Resume"));
+        setBusy(false);
+        return;
+    }
+    if (engineSupportsChess960_)
+        engine_->setOption("UCI_Chess960",
+            position_.variant() == chess::Variant::Chess960 ? "true" : "false");
     engine_->setPositionFen(position_.fen());
     uci::GoLimits limits;
     limits.infinite = true;
@@ -401,6 +457,12 @@ void AnalysisSessionWidget::handleSearchStopped()
 void AnalysisSessionWidget::startAnalysis()
 {
     const auto* selected=registry_ ? registry_->find(engineBox_->currentData().toString()) : nullptr;
+    if (position_.variant() == chess::Variant::Chess960 && engine_
+        && engine_->isRunning() && !engineSupportsChess960_) {
+        QMessageBox::warning(this, QStringLiteral("Chess960 unsupported"),
+            QStringLiteral("The selected engine does not advertise UCI_Chess960. Choose a Chess960-capable engine."));
+        return;
+    }
     if(!selected || !QFileInfo(selected->program).isFile()) {
         QMessageBox::warning(this,QStringLiteral("Engine required"),
             QStringLiteral("Import a valid UCI engine in the Engines section and select it here."));
@@ -424,11 +486,15 @@ void AnalysisSessionWidget::startAnalysis()
         engine_ = nullptr;
     }
     engine_ = new uci::EngineProcess(this);
+    engineSupportsChess960_ = false;
     waitingForReady_ = true;
     connect(engine_, &uci::EngineProcess::engineNameReceived, this,
             [this](const QString& name) { engineName_->setText(name); });
     connect(engine_, &uci::EngineProcess::uciHandshakeCompleted, this, [this] {
         engine_->setOption("MultiPV", std::to_string(multiPvInput_->value()));
+        if (engineSupportsChess960_)
+            engine_->setOption("UCI_Chess960",
+                position_.variant() == chess::Variant::Chess960 ? "true" : "false");
         engine_->requestReady();
     });
     connect(engine_, &uci::EngineProcess::readyForCommand, this, [this] {
@@ -442,6 +508,12 @@ void AnalysisSessionWidget::startAnalysis()
             statusLabel_->setText(QStringLiteral("Analysis paused."));
         }
     });
+    connect(engine_, &uci::EngineProcess::optionDiscovered, this,
+            [this](const uci::EngineOption& option) {
+                if (QString::fromStdString(option.name).compare(
+                        QStringLiteral("UCI_Chess960"), Qt::CaseInsensitive) == 0)
+                    engineSupportsChess960_ = true;
+            });
     connect(engine_, &uci::EngineProcess::infoReceived,
             this, &AnalysisSessionWidget::showInfo);
     connect(engine_, &uci::EngineProcess::bestMoveReceived, this,

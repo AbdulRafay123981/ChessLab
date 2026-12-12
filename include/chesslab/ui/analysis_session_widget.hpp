@@ -49,6 +49,9 @@ private:
     void showError(const QString& message);
 
     QComboBox* engineBox_ = nullptr;
+    QComboBox* variantBox_ = nullptr;
+    QSpinBox* chess960IndexInput_ = nullptr;
+    bool engineSupportsChess960_ = false;
     engines::EngineRegistry* registry_ = nullptr;
     QLineEdit* fenInput_ = nullptr;
     QSpinBox* multiPvInput_ = nullptr;
