@@ -4,6 +4,7 @@
 #include <QKeyEvent>
 #include <QMenu>
 #include <QAction>
+#include <QActionGroup>
 #include <QPaintEvent>
 #include <QSvgRenderer>
 #include <QHash>
@@ -79,9 +80,46 @@ void ChessBoardWidget::mousePressEvent(QMouseEvent* event) {
         QAction* coordinatesAction = menu.addAction(QStringLiteral("Show coordinates"));
         coordinatesAction->setCheckable(true);
         coordinatesAction->setChecked(coordinatesVisible_);
+        QMenu* themeMenu = menu.addMenu(QStringLiteral("Board theme"));
+        QActionGroup themeGroup(themeMenu);
+        themeGroup.setExclusive(true);
+        const auto addTheme = [&](const QString& label, const QColor& light,
+                                  const QColor& dark, const QColor& lightText,
+                                  const QColor& darkText) {
+            QAction* action = themeMenu->addAction(label);
+            action->setCheckable(true);
+            themeGroup.addAction(action);
+            action->setData(QVariant::fromValue(QList<QColor>{light, dark, lightText, darkText}));
+            return action;
+        };
+        QAction* brown = addTheme(QStringLiteral("Classic brown"),
+            QColor("#f0d9b5"), QColor("#b58863"), QColor("#795638"), QColor("#f7ead7"));
+        QAction* green = addTheme(QStringLiteral("Tournament green"),
+            QColor("#eeeed2"), QColor("#769656"), QColor("#526b3d"), QColor("#f5f5e8"));
+        QAction* blue = addTheme(QStringLiteral("Ocean blue"),
+            QColor("#dee3e8"), QColor("#6b8eaf"), QColor("#49647c"), QColor("#f4f7fb"));
+        QAction* slate = addTheme(QStringLiteral("Midnight slate"),
+            QColor("#c8ccd2"), QColor("#596575"), QColor("#596575"), QColor("#eef1f5"));
+        const QColor lightSquare = style_.lightSquare;
+        const QColor darkSquare = style_.darkSquare;
+        if (lightSquare == QColor("#eeeed2") && darkSquare == QColor("#769656")) green->setChecked(true);
+        else if (lightSquare == QColor("#dee3e8") && darkSquare == QColor("#6b8eaf")) blue->setChecked(true);
+        else if (lightSquare == QColor("#c8ccd2") && darkSquare == QColor("#596575")) slate->setChecked(true);
+        else brown->setChecked(true);
         QAction* chosen = menu.exec(event->globalPos());
         if (chosen == flipAction) flipBoard();
         else if (chosen == coordinatesAction) setCoordinatesVisible(coordinatesAction->isChecked());
+        else if (chosen == brown || chosen == green || chosen == blue || chosen == slate) {
+            const auto colors = chosen->data().value<QList<QColor>>();
+            if (colors.size() == 4) {
+                ChessBoardStyle updated = style_;
+                updated.lightSquare = colors[0];
+                updated.darkSquare = colors[1];
+                updated.lightCoordinate = colors[2];
+                updated.darkCoordinate = colors[3];
+                setBoardStyle(updated);
+            }
+        }
         event->accept();
         return;
     }
