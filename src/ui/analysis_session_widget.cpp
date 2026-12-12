@@ -229,6 +229,7 @@ void AnalysisSessionWidget::loadPosition()
     position_ = candidate;
     renderBoard(position_.fen());
     boardWidget_->setSelectedSquare(-1, -1);
+    boardWidget_->setLegalMoveSquares({});
     selectedSquare_ = -1;
     fenInput_->setText(QString::fromStdString(position_.fen()));
     statusLabel_->setText(QStringLiteral("Position ready. Move pieces freely, or choose an engine to analyse."));
@@ -360,12 +361,14 @@ void AnalysisSessionWidget::handleBoardSquareClicked(int file, int rank)
     if (selectedSquare_ < 0) {
         selectedSquare_ = square;
         boardWidget_->setSelectedSquare(file, rank);
+        refreshLegalMoveHints();
         return;
     }
     const int fromFile = selectedSquare_ % 8;
     const int fromRank = selectedSquare_ / 8;
     selectedSquare_ = -1;
     boardWidget_->setSelectedSquare(-1, -1);
+    boardWidget_->setLegalMoveSquares({});
     handleBoardMoveRequested(fromFile, fromRank, file, rank);
 
 }
@@ -378,12 +381,20 @@ void AnalysisSessionWidget::handleBoardMoveRequested(int fromFile, int fromRank,
     std::vector<std::string> candidates;
     for (const auto& move : position_.legalMovesUci())
         if (QString::fromStdString(move).startsWith(prefix)) candidates.push_back(move);
-    if (candidates.empty()) return;
+    if (candidates.empty()) {
+        selectedSquare_ = -1;
+        boardWidget_->setSelectedSquare(-1, -1);
+        boardWidget_->setLegalMoveSquares({});
+        return;
+    }
     std::string chosen = candidates.front();
     for (const auto& move : candidates)
         if (move.size() == 5 && move.back() == 'q') chosen = move;
     if (!position_.playUci(chosen)) return;
     const auto fen = position_.fen();
+    selectedSquare_ = -1;
+    boardWidget_->setSelectedSquare(-1, -1);
+    boardWidget_->setLegalMoveSquares({});
     renderBoard(fen);
     fenInput_->setText(QString::fromStdString(fen));
     evaluationLabel_->setText(QStringLiteral("—"));
@@ -392,6 +403,27 @@ void AnalysisSessionWidget::handleBoardMoveRequested(int fromFile, int fromRank,
     npsValueLabel_->setText(QStringLiteral("—"));
     pvLabel_->setText(QStringLiteral("PV lines will appear here."));
     statusLabel_->setText(QStringLiteral("Position updated. Select an engine and analyse when ready."));
+}
+
+void AnalysisSessionWidget::refreshLegalMoveHints()
+{
+    QVector<QPoint> destinations;
+    if (selectedSquare_ >= 0) {
+        const int fromFile = selectedSquare_ % 8;
+        const int fromRank = selectedSquare_ / 8;
+        const QString files = QStringLiteral("abcdefgh");
+        const QString prefix = QStringLiteral("%1%2")
+            .arg(files.at(fromFile)).arg(8 - fromRank);
+        for (const auto& move : position_.legalMovesUci()) {
+            const QString uciMove = QString::fromStdString(move);
+            if (uciMove.size() < 4 || uciMove.left(2) != prefix) continue;
+            const int file = files.indexOf(uciMove.at(2));
+            const int rank = 8 - uciMove.at(3).digitValue();
+            const QPoint destination(file, rank);
+            if (!destinations.contains(destination)) destinations.push_back(destination);
+        }
+    }
+    boardWidget_->setLegalMoveSquares(destinations);
 }
 
 } // namespace chesslab::ui

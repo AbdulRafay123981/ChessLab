@@ -4,6 +4,7 @@
 #include <QPoint>
 #include <QSize>
 #include <QWidget>
+#include <QVector>
 
 class QMouseEvent;
 
@@ -32,6 +33,7 @@ public:
     void setFen(const std::string& fen);
     void setInteractive(bool interactive);
     void setSelectedSquare(int file, int rank);
+    void setLegalMoveSquares(const QVector<QPoint>& squares);
     void setBoardStyle(const ChessBoardStyle& style);
     [[nodiscard]] const ChessBoardStyle& boardStyle() const { return style_; }
 
@@ -54,6 +56,7 @@ private:
     bool interactive_ = false;
     int selectedFile_ = -1;
     int selectedRank_ = -1;
+    QVector<QPoint> legalMoveSquares_;
     bool dragging_ = false;
     QPoint dragPosition_;
     int dragStartFile_ = -1;
