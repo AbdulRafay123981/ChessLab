@@ -16,6 +16,7 @@ class QPushButton;
 class QListWidget;
 class QSpinBox;
 class QComboBox;
+class QTableWidget;
 
 namespace chesslab::ui {
 
@@ -34,7 +35,6 @@ private:
     void toggleAnalysis();
     void resumeAnalysis();
     void startAnalysis();
-    void stopAnalysis();
     void renderBoard(const std::string& fen);
     void handleBoardSquareClicked(int file, int rank);
     void handleBoardMoveRequested(int fromFile, int fromRank, int toFile, int toRank);
@@ -59,7 +59,7 @@ private:
     QLabel* depthLabel_ = nullptr;
     QLabel* nodesValueLabel_ = nullptr;
     QLabel* npsValueLabel_ = nullptr;
-    class QTableWidget* linesTable_ = nullptr;
+    QTableWidget* linesTable_ = nullptr;
     ChessBoardWidget* boardWidget_ = nullptr;
     QListWidget* moveList_ = nullptr;
     QPushButton* previousMoveButton_ = nullptr;

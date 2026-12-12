@@ -19,6 +19,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QTableWidget>
+#include <QAbstractItemView>
 #include <QTableWidgetItem>
 #include <QHeaderView>
 #include <QShowEvent>
@@ -321,6 +322,7 @@ void AnalysisSessionWidget::resumeAnalysis()
     paused_ = false;
     setBusy(true);
     pauseResumeButton_->setText(QStringLiteral("Ⅱ  Pause"));
+    engine_->setOption("MultiPV", std::to_string(multiPvInput_->value()));
     engine_->setPositionFen(position_.fen());
     uci::GoLimits limits;
     limits.infinite = true;
@@ -398,7 +400,7 @@ void AnalysisSessionWidget::startAnalysis()
     depthLabel_->setText(QStringLiteral("—"));
     nodesValueLabel_->setText(QStringLiteral("—"));
     npsValueLabel_->setText(QStringLiteral("—"));
-    pvLabel_->setText(QStringLiteral("Waiting for engine…"));
+    linesTable_->setRowCount(0);
     statusLabel_->setText(QStringLiteral("Launching engine and negotiating UCI…"));
     setBusy(true);
     engine_->start(profile.program,profile.arguments);
