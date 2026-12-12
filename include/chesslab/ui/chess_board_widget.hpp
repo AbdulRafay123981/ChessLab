@@ -34,6 +34,7 @@ public:
     void setInteractive(bool interactive);
     void setSelectedSquare(int file, int rank);
     void setLegalMoveSquares(const QVector<QPoint>& squares);
+    void setLastMoveSquares(const QPoint& from, const QPoint& to);
     void setBoardStyle(const ChessBoardStyle& style);
     [[nodiscard]] const ChessBoardStyle& boardStyle() const { return style_; }
 
@@ -57,6 +58,8 @@ private:
     int selectedFile_ = -1;
     int selectedRank_ = -1;
     QVector<QPoint> legalMoveSquares_;
+    QPoint lastMoveFrom_{-1, -1};
+    QPoint lastMoveTo_{-1, -1};
     bool dragging_ = false;
     QPoint dragPosition_;
     int dragStartFile_ = -1;

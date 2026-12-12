@@ -347,6 +347,16 @@ void MatchSessionWidget::startMatch()
                 updatePlayerStrips(movedSide == match::Side::White
                     ? match::Side::Black : match::Side::White);
                 renderBoard(controller_->position().fen());
+                if (controller_ && !controller_->moves().empty()) {
+                    const auto& lastMove = controller_->moves().back();
+                    if (lastMove.size() >= 4) {
+                        const auto fileOf = [](char value) { return static_cast<int>(value - 'a'); };
+                        const auto rankOf = [](char value) { return 8 - static_cast<int>(value - '0'); };
+                        boardWidget_->setLastMoveSquares(
+                            QPoint(fileOf(lastMove[0]), rankOf(lastMove[1])),
+                            QPoint(fileOf(lastMove[2]), rankOf(lastMove[3])));
+                    }
+                }
                 const auto count = controller_->moves().size();
                 const auto moveNumber = (count + 1) / 2;
                 if ((count % 2) == 1) {

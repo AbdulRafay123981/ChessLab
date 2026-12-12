@@ -55,6 +55,7 @@ private:
     uci::EngineProcess* engine_ = nullptr;
     bool waitingForReady_ = false;
     int selectedSquare_ = -1;
+    std::string lastMoveUci_;
 };
 
 } // namespace chesslab::ui

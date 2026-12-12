@@ -230,6 +230,8 @@ void AnalysisSessionWidget::loadPosition()
     renderBoard(position_.fen());
     boardWidget_->setSelectedSquare(-1, -1);
     boardWidget_->setLegalMoveSquares({});
+    lastMoveUci_.clear();
+    boardWidget_->setLastMoveSquares(QPoint(-1, -1), QPoint(-1, -1));
     selectedSquare_ = -1;
     fenInput_->setText(QString::fromStdString(position_.fen()));
     statusLabel_->setText(QStringLiteral("Position ready. Move pieces freely, or choose an engine to analyse."));
@@ -391,11 +393,19 @@ void AnalysisSessionWidget::handleBoardMoveRequested(int fromFile, int fromRank,
     for (const auto& move : candidates)
         if (move.size() == 5 && move.back() == 'q') chosen = move;
     if (!position_.playUci(chosen)) return;
+    lastMoveUci_ = chosen;
     const auto fen = position_.fen();
     selectedSquare_ = -1;
     boardWidget_->setSelectedSquare(-1, -1);
     boardWidget_->setLegalMoveSquares({});
     renderBoard(fen);
+    if (lastMoveUci_.size() >= 4) {
+        const auto fileOf = [](char value) { return static_cast<int>(value - 'a'); };
+        const auto rankOf = [](char value) { return 8 - static_cast<int>(value - '0'); };
+        boardWidget_->setLastMoveSquares(
+            QPoint(fileOf(lastMoveUci_[0]), rankOf(lastMoveUci_[1])),
+            QPoint(fileOf(lastMoveUci_[2]), rankOf(lastMoveUci_[3])));
+    }
     fenInput_->setText(QString::fromStdString(fen));
     evaluationLabel_->setText(QStringLiteral("—"));
     depthLabel_->setText(QStringLiteral("—"));
