@@ -16,6 +16,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSizePolicy>
@@ -141,6 +142,41 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     connect(analyseButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::startAnalysis);
     connect(stopButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::stopAnalysis);
 
+    auto* historyCard = new QFrame(side);
+    historyCard->setObjectName(QStringLiteral("analysisCard"));
+    auto* historyLayout = new QVBoxLayout(historyCard);
+    historyLayout->setContentsMargins(14, 12, 14, 12);
+    historyLayout->setSpacing(7);
+    auto* historyTitle = new QLabel(QStringLiteral("Move history"), historyCard);
+    historyTitle->setStyleSheet(QStringLiteral("font-size:10pt;font-weight:650;color:#e6eaf0;"));
+    historyLayout->addWidget(historyTitle);
+    moveList_ = new QListWidget(historyCard);
+    moveList_->setMinimumHeight(90);
+    moveList_->setMaximumHeight(150);
+    moveList_->setStyleSheet(QStringLiteral("QListWidget{background:#141b24;border:1px solid #2a3340;border-radius:5px;padding:3px;} QListWidget::item{padding:4px;color:#c9d1d9;} QListWidget::item:selected{background:#34465b;color:#ffffff;}"));
+    historyLayout->addWidget(moveList_);
+    auto* historyControls = new QHBoxLayout;
+    auto* firstMoveButton = new QPushButton(QStringLiteral("|<"), historyCard);
+    previousMoveButton_ = new QPushButton(QStringLiteral("Previous"), historyCard);
+    nextMoveButton_ = new QPushButton(QStringLiteral("Next"), historyCard);
+    auto* lastMoveButton = new QPushButton(QStringLiteral(">|"), historyCard);
+    historyLabel_ = new QLabel(QStringLiteral("Start"), historyCard);
+    historyLabel_->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;"));
+    historyControls->addWidget(firstMoveButton);
+    historyControls->addWidget(previousMoveButton_);
+    historyControls->addWidget(historyLabel_, 1, Qt::AlignCenter);
+    historyControls->addWidget(nextMoveButton_);
+    historyControls->addWidget(lastMoveButton);
+    historyLayout->addLayout(historyControls);
+    sideLayout->addWidget(historyCard);
+    connect(firstMoveButton, &QPushButton::clicked, this, [this] { navigateHistory(0); });
+    connect(previousMoveButton_, &QPushButton::clicked, this, [this] { navigateHistory(historyIndex_ - 1); });
+    connect(nextMoveButton_, &QPushButton::clicked, this, [this] { navigateHistory(historyIndex_ + 1); });
+    connect(lastMoveButton, &QPushButton::clicked, this, [this] { navigateHistory(static_cast<int>(positionHistory_.size()) - 1); });
+    connect(moveList_, &QListWidget::currentRowChanged, this, [this](int row) {
+        if (row >= 0) navigateHistory(row + 1);
+    });
+
     auto* outputCard=new QFrame(side);
     outputCard->setObjectName(QStringLiteral("analysisCard"));
     auto* outputLayout=new QVBoxLayout(outputCard);
@@ -227,6 +263,11 @@ void AnalysisSessionWidget::loadPosition()
         return;
     }
     position_ = candidate;
+    positionHistory_.clear();
+    moveHistory_.clear();
+    positionHistory_.push_back(position_);
+    historyIndex_ = 0;
+    refreshHistoryControls();
     renderBoard(position_.fen());
     boardWidget_->setSelectedSquare(-1, -1);
     boardWidget_->setLegalMoveSquares({});
@@ -318,6 +359,9 @@ void AnalysisSessionWidget::stopAnalysis()
 void AnalysisSessionWidget::setBusy(bool busy)
 {
     boardWidget_->setInteractive(!busy);
+    moveList_->setEnabled(!busy);
+    previousMoveButton_->setEnabled(!busy && historyIndex_ > 0);
+    nextMoveButton_->setEnabled(!busy && historyIndex_ + 1 < static_cast<int>(positionHistory_.size()));
     analyseButton_->setEnabled(!busy);
     stopButton_->setEnabled(busy);
     enginePath_->setEnabled(!busy);
@@ -393,6 +437,14 @@ void AnalysisSessionWidget::handleBoardMoveRequested(int fromFile, int fromRank,
     for (const auto& move : candidates)
         if (move.size() == 5 && move.back() == 'q') chosen = move;
     if (!position_.playUci(chosen)) return;
+    if (historyIndex_ + 1 < static_cast<int>(positionHistory_.size())) {
+        positionHistory_.resize(static_cast<std::size_t>(historyIndex_ + 1));
+        moveHistory_.resize(static_cast<std::size_t>(historyIndex_));
+    }
+    moveHistory_.push_back(chosen);
+    positionHistory_.push_back(position_);
+    historyIndex_ = static_cast<int>(positionHistory_.size()) - 1;
+    refreshHistoryControls();
     lastMoveUci_ = chosen;
     const auto fen = position_.fen();
     selectedSquare_ = -1;
@@ -413,6 +465,50 @@ void AnalysisSessionWidget::handleBoardMoveRequested(int fromFile, int fromRank,
     npsValueLabel_->setText(QStringLiteral("—"));
     pvLabel_->setText(QStringLiteral("PV lines will appear here."));
     statusLabel_->setText(QStringLiteral("Position updated. Select an engine and analyse when ready."));
+}
+
+void AnalysisSessionWidget::navigateHistory(int index)
+{
+    if (index < 0 || index >= static_cast<int>(positionHistory_.size())) return;
+    historyIndex_ = index;
+    position_ = positionHistory_[static_cast<std::size_t>(index)];
+    lastMoveUci_ = index > 0 ? moveHistory_[static_cast<std::size_t>(index - 1)] : std::string();
+    selectedSquare_ = -1;
+    boardWidget_->setSelectedSquare(-1, -1);
+    boardWidget_->setLegalMoveSquares({});
+    renderBoard(position_.fen());
+    if (lastMoveUci_.size() >= 4) {
+        const auto fileOf = [](char value) { return static_cast<int>(value - 'a'); };
+        const auto rankOf = [](char value) { return 8 - static_cast<int>(value - '0'); };
+        boardWidget_->setLastMoveSquares(QPoint(fileOf(lastMoveUci_[0]), rankOf(lastMoveUci_[1])),
+                                         QPoint(fileOf(lastMoveUci_[2]), rankOf(lastMoveUci_[3])));
+    } else boardWidget_->setLastMoveSquares(QPoint(-1, -1), QPoint(-1, -1));
+    fenInput_->setText(QString::fromStdString(position_.fen()));
+    evaluationLabel_->setText(QStringLiteral("—"));
+    depthLabel_->setText(QStringLiteral("—"));
+    nodesValueLabel_->setText(QStringLiteral("—"));
+    npsValueLabel_->setText(QStringLiteral("—"));
+    pvLabel_->setText(QStringLiteral("PV lines will appear here."));
+    statusLabel_->setText(QStringLiteral("Viewing history position %1 of %2.").arg(index).arg(positionHistory_.size() - 1));
+    refreshHistoryControls();
+}
+
+void AnalysisSessionWidget::refreshHistoryControls()
+{
+    if (!moveList_) return;
+    moveList_->blockSignals(true);
+    moveList_->clear();
+    for (std::size_t i = 0; i < moveHistory_.size(); ++i) {
+        const QString prefix = (i % 2 == 0) ? QStringLiteral("%1. ").arg(i / 2 + 1)
+                                             : QStringLiteral("%1... ").arg(i / 2 + 1);
+        moveList_->addItem(prefix + QString::fromStdString(moveHistory_[i]));
+    }
+    moveList_->setCurrentRow(historyIndex_ - 1);
+    moveList_->blockSignals(false);
+    previousMoveButton_->setEnabled(historyIndex_ > 0);
+    nextMoveButton_->setEnabled(historyIndex_ + 1 < static_cast<int>(positionHistory_.size()));
+    historyLabel_->setText(historyIndex_ == 0 ? QStringLiteral("Start")
+        : QStringLiteral("%1 / %2").arg(historyIndex_).arg(moveHistory_.size()));
 }
 
 void AnalysisSessionWidget::refreshLegalMoveHints()

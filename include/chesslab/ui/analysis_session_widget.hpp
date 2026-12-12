@@ -5,10 +5,12 @@
 
 #include <QWidget>
 #include <string>
+#include <vector>
 
 class QLabel;
 class QLineEdit;
 class QPushButton;
+class QListWidget;
 class QSpinBox;
 
 namespace chesslab::ui {
@@ -31,6 +33,8 @@ private:
     void handleBoardSquareClicked(int file, int rank);
     void handleBoardMoveRequested(int fromFile, int fromRank, int toFile, int toRank);
     void refreshLegalMoveHints();
+    void navigateHistory(int index);
+    void refreshHistoryControls();
     void setBusy(bool busy);
     void showInfo(const uci::EngineInfo& info);
     void showError(const QString& message);
@@ -51,11 +55,18 @@ private:
     QLabel* npsValueLabel_ = nullptr;
     QLabel* pvLabel_ = nullptr;
     ChessBoardWidget* boardWidget_ = nullptr;
+    QListWidget* moveList_ = nullptr;
+    QPushButton* previousMoveButton_ = nullptr;
+    QPushButton* nextMoveButton_ = nullptr;
+    QLabel* historyLabel_ = nullptr;
     chess::Position position_;
     uci::EngineProcess* engine_ = nullptr;
     bool waitingForReady_ = false;
     int selectedSquare_ = -1;
     std::string lastMoveUci_;
+    std::vector<chess::Position> positionHistory_;
+    std::vector<std::string> moveHistory_;
+    int historyIndex_ = 0;
 };
 
 } // namespace chesslab::ui
