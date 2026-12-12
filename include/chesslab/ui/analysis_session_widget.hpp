@@ -48,7 +48,6 @@ private:
     QComboBox* engineBox_ = nullptr;
     engines::EngineRegistry* registry_ = nullptr;
     QLineEdit* fenInput_ = nullptr;
-    QSpinBox* depthInput_ = nullptr;
     QSpinBox* multiPvInput_ = nullptr;
     QPushButton* engineBrowseButton_ = nullptr;
     QPushButton* loadPositionButton_ = nullptr;

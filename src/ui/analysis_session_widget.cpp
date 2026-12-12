@@ -131,8 +131,12 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     auto* pvLabel=new QLabel(QStringLiteral("MULTIPV"),engineCard);
     pvLabel->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;font-weight:700;"));
     auto* depthColumn=new QVBoxLayout; depthColumn->setSpacing(4);
-    depthInput_=new QSpinBox(engineCard); depthInput_->setRange(1,100); depthInput_->setValue(20); depthInput_->setFixedSize(170,36);
-    depthColumn->addWidget(depthLabel); depthColumn->addWidget(depthInput_);
+    auto* searchModeLabel=new QLabel(QStringLiteral("SEARCH"),engineCard);
+    searchModeLabel->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;font-weight:600;"));
+    auto* searchModeValue=new QLabel(QStringLiteral("Continuous"),engineCard);
+    searchModeValue->setFixedHeight(36);
+    searchModeValue->setAlignment(Qt::AlignVCenter|Qt::AlignLeft);
+    depthColumn->addWidget(searchModeLabel); depthColumn->addWidget(searchModeValue);
     auto* pvColumn=new QVBoxLayout; pvColumn->setSpacing(4);
     multiPvInput_=new QSpinBox(engineCard); multiPvInput_->setRange(1,10); multiPvInput_->setValue(1); multiPvInput_->setFixedSize(170,36);
     pvColumn->addWidget(pvLabel); pvColumn->addWidget(multiPvInput_);
@@ -417,7 +421,6 @@ void AnalysisSessionWidget::setBusy(bool busy)
     engineBox_->setEnabled(!busy);
     fenInput_->setEnabled(!busy);
     loadPositionButton_->setEnabled(!busy);
-    depthInput_->setEnabled(!busy);
     multiPvInput_->setEnabled(!busy);
 }
 
