@@ -683,8 +683,9 @@ void AnalysisSessionWidget::handleBoardMoveRequested(int fromFile, int fromRank,
     if (candidates.empty()) {
         const QString targetPrefix = QStringLiteral("%1%2")
             .arg(files.at(toFile)).arg(8 - toRank);
-        const bool targetOwnPiece = std::any_of(position_.legalMovesUci().begin(),
-            position_.legalMovesUci().end(), [&targetPrefix](const std::string& move) {
+        const auto availableMoves = position_.legalMovesUci();
+        const bool targetOwnPiece = std::any_of(availableMoves.begin(),
+            availableMoves.end(), [&targetPrefix](const std::string& move) {
                 return QString::fromStdString(move).startsWith(targetPrefix);
             });
         if (targetOwnPiece) {
