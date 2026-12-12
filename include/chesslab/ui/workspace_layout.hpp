@@ -11,6 +11,18 @@ namespace chesslab::ui {
 // Session-specific board decorations and sidebar content live in the hosts.
 class WorkspaceLayout final : public QWidget {
 public:
+    static constexpr int MinimumBoardColumnWidth = 480;
+    static constexpr int MinimumSidebarWidth = 560;
+    static constexpr int MaximumSidebarWidth = 600;
+    static constexpr int BoardColumnRightInset = 16;
+    static constexpr int BoardColumnSpacing = 8;
+    static constexpr int SidebarSpacing = 12;
+
+    // Both columns, the board inset, and the splitter handle.
+    static constexpr int MinimumWorkspaceWidth =
+        MinimumBoardColumnWidth + MinimumSidebarWidth
+        + BoardColumnRightInset + 1;
+
     explicit WorkspaceLayout(QWidget* parent = nullptr);
 
     [[nodiscard]] QWidget* boardColumn() const { return boardColumn_; }

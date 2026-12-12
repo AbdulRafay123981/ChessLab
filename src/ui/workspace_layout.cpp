@@ -11,6 +11,7 @@ WorkspaceLayout::WorkspaceLayout(QWidget* parent)
     : QWidget(parent)
 {
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
+    setMinimumWidth(MinimumWorkspaceWidth);
     setMaximumWidth(1480);
 
     auto* root = new QHBoxLayout(this);
@@ -23,25 +24,25 @@ WorkspaceLayout::WorkspaceLayout(QWidget* parent)
     root->addWidget(splitter_);
 
     boardColumn_ = new QWidget(splitter_);
-    boardColumn_->setMinimumWidth(480);
+    boardColumn_->setMinimumWidth(MinimumBoardColumnWidth);
     boardColumn_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     boardColumnLayout_ = new QVBoxLayout(boardColumn_);
-    boardColumnLayout_->setContentsMargins(0, 2, 16, 2);
-    boardColumnLayout_->setSpacing(8);
+    boardColumnLayout_->setContentsMargins(0, 2, BoardColumnRightInset, 2);
+    boardColumnLayout_->setSpacing(BoardColumnSpacing);
 
     sidebar_ = new QWidget(splitter_);
-    sidebar_->setMinimumWidth(560);
-    sidebar_->setMaximumWidth(600);
+    sidebar_->setMinimumWidth(MinimumSidebarWidth);
+    sidebar_->setMaximumWidth(MaximumSidebarWidth);
     sidebar_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
     sidebarLayout_ = new QVBoxLayout(sidebar_);
     sidebarLayout_->setContentsMargins(0, 2, 0, 2);
-    sidebarLayout_->setSpacing(12);
+    sidebarLayout_->setSpacing(SidebarSpacing);
 
     splitter_->addWidget(boardColumn_);
     splitter_->addWidget(sidebar_);
     splitter_->setStretchFactor(0, 1);
     splitter_->setStretchFactor(1, 0);
-    splitter_->setSizes({880, 600});
+    splitter_->setSizes({880, MaximumSidebarWidth});
 }
 
 } // namespace chesslab::ui

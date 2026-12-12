@@ -19,7 +19,8 @@ MainWindow::MainWindow(QWidget* parent)
     setWindowTitle(QStringLiteral("ChessLab"));
     setStyleSheet(QStringLiteral("QMainWindow,QWidget#centralwidget { background:#0f141b; color:#e6eaf0; }"));
     resize(1380, 900);
-    setMinimumSize(1080, 760);
+    // Leave room for the shared board/sidebar minimum widths and window margins.
+    setMinimumSize(1120, 760);
 
     tabs_ = new QTabWidget(this);
     tabs_->setTabsClosable(true);

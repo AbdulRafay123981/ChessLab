@@ -84,7 +84,6 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     root->addWidget(workspace,1);
     auto* boardColumn = workspace->boardColumn();
     auto* boardColumnLayout = workspace->boardColumnLayout();
-    boardColumnLayout->setSpacing(4);
     auto* boardHost = new BoardStageWidget(boardColumn);
     auto makePlayerStrip = [boardHost](const QString& side, QLabel*& nameLabel,
                                       QLabel*& clockLabel, QFrame*& frame) {

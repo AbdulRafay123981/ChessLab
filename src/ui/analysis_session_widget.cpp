@@ -67,7 +67,6 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     root->addWidget(workspace,1);
     auto* boardColumn = workspace->boardColumn();
     auto* boardLayoutColumn = workspace->boardColumnLayout();
-    boardLayoutColumn->setSpacing(8);
 
     auto* boardHost = new BoardStageWidget(boardColumn);
     boardWidget_ = boardHost->board();
