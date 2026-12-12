@@ -74,6 +74,10 @@ target_link_libraries(chesslab_match_controller
 )
 
 add_executable(chesslab
+    include/chesslab/engines/engine_registry.hpp
+    src/engines/engine_registry.cpp
+    include/chesslab/ui/engine_library_widget.hpp
+    src/ui/engine_library_widget.cpp
     src/main.cpp
     include/chesslab/ui/main_window.hpp
     include/chesslab/ui/match_session_widget.hpp

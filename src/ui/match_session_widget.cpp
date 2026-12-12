@@ -67,8 +67,8 @@ QString pvText(const uci::EngineInfo& info)
 
 } // namespace
 
-MatchSessionWidget::MatchSessionWidget(QWidget* parent)
-    : QWidget(parent)
+MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidget* parent)
+    : QWidget(parent), registry_(registry)
 {
     setMinimumSize(900, 620);
     setStyleSheet(workspaceStyleSheet() + QStringLiteral(R"(
@@ -120,20 +120,19 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     auto* setup=new QGroupBox(QStringLiteral("Match setup"),sidebar);
     auto* setupLayout=new QVBoxLayout(setup);
     setupLayout->setContentsMargins(10,13,10,9); setupLayout->setSpacing(7);
-    auto addEngineRow=[this,setupLayout,setup](const QString& side,QLineEdit*& field,
-                                               QPushButton*& browse,auto callback) {
+    auto addEngineRow=[this,setupLayout,setup](const QString& side,QComboBox*& box) {
         auto* label=new QLabel(side,setup); label->setFixedWidth(48);
         label->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:400;"));
-        field=new QLineEdit(setup); field->setFixedHeight(34);
-        field->setPlaceholderText(QStringLiteral("Choose UCI engine…"));
-        browse=new QPushButton(QStringLiteral("Browse"),setup); browse->setFixedSize(72,34);
+        box=new QComboBox(setup); box->setFixedHeight(34);
         auto* row=new QHBoxLayout; row->setSpacing(6);
-        row->addWidget(label); row->addWidget(field,1); row->addWidget(browse);
+        row->addWidget(label); row->addWidget(box,1);
         setupLayout->addLayout(row);
-        connect(browse,&QPushButton::clicked,this,callback);
     };
-    addEngineRow(QStringLiteral("WHITE"),whiteEnginePath_,whiteBrowseButton_,[this]{chooseWhiteEngine();});
-    addEngineRow(QStringLiteral("BLACK"),blackEnginePath_,blackBrowseButton_,[this]{chooseBlackEngine();});
+    addEngineRow(QStringLiteral("WHITE"),whiteEngineBox_);
+    addEngineRow(QStringLiteral("BLACK"),blackEngineBox_);
+    refreshEngineChoices();
+    connect(registry_,&engines::EngineRegistry::profilesChanged,this,&MatchSessionWidget::refreshEngineChoices);
+
     auto* timeRow=new QHBoxLayout;
     timeRow->setSpacing(6);
     auto* timeLabel=new QLabel(QStringLiteral("TIME"),setup); timeLabel->setFixedWidth(48);
@@ -283,16 +282,18 @@ void MatchSessionWidget::renderBoard(const std::string& fen)
     if (boardWidget_) boardWidget_->setFen(fen);
 }
 
-void MatchSessionWidget::chooseWhiteEngine()
+void MatchSessionWidget::refreshEngineChoices()
 {
-    const auto path = QFileDialog::getOpenFileName(this, QStringLiteral("Choose White engine"));
-    if (!path.isEmpty()) whiteEnginePath_->setText(path);
-}
-
-void MatchSessionWidget::chooseBlackEngine()
-{
-    const auto path = QFileDialog::getOpenFileName(this, QStringLiteral("Choose Black engine"));
-    if (!path.isEmpty()) blackEnginePath_->setText(path);
+    const auto refill=[this](QComboBox* box) {
+        const QString previous=box->currentData().toString();
+        box->clear();
+        for(const auto& profile:registry_->profiles()) box->addItem(profile.name,profile.id);
+        const int index=box->findData(previous);
+        if(index>=0) box->setCurrentIndex(index);
+        if(box->count()==0) box->addItem(QStringLiteral("Import an engine first"),QString());
+    };
+    refill(whiteEngineBox_);
+    refill(blackEngineBox_);
 }
 
 match::TimeControl MatchSessionWidget::selectedTimeControl() const
@@ -312,14 +313,16 @@ match::TimeControl MatchSessionWidget::selectedTimeControl() const
 
 void MatchSessionWidget::startMatch()
 {
-    const QString whitePath = whiteEnginePath_->text().trimmed();
-    const QString blackPath = blackEnginePath_->text().trimmed();
-    if (!QFileInfo::exists(whitePath) || !QFileInfo(whitePath).isFile()
-        || !QFileInfo::exists(blackPath) || !QFileInfo(blackPath).isFile()) {
-        QMessageBox::warning(this, QStringLiteral("Engine paths required"),
-            QStringLiteral("Select a valid executable for both White and Black."));
+    const auto* whiteProfile=registry_->find(whiteEngineBox_->currentData().toString());
+    const auto* blackProfile=registry_->find(blackEngineBox_->currentData().toString());
+    if(!whiteProfile || !blackProfile || !QFileInfo(whiteProfile->program).isFile()
+        || !QFileInfo(blackProfile->program).isFile()) {
+        QMessageBox::warning(this,QStringLiteral("Engines required"),
+            QStringLiteral("Import valid UCI engines in the Engines section, then select one for each side."));
         return;
     }
+    const auto whiteProfileCopy=*whiteProfile;
+    const auto blackProfileCopy=*blackProfile;
 
     if (controller_) {
         delete controller_;
@@ -328,16 +331,18 @@ void MatchSessionWidget::startMatch()
 
     controller_ = new match::EngineMatchController(this);
     match::MatchConfig config;
-    config.whiteEngine.program = whitePath;
-    config.blackEngine.program = blackPath;
+    config.whiteEngine.program = whiteProfileCopy.program;
+    config.whiteEngine.arguments = whiteProfileCopy.arguments;
+    config.blackEngine.program = blackProfileCopy.program;
+    config.blackEngine.arguments = blackProfileCopy.arguments;
     config.timeControl = selectedTimeControl();
     config.variant = static_cast<chess::Variant>(variantBox_->currentData().toInt());
     if (config.variant == chess::Variant::Chess960) {
         config.startingFen = chess::Position::chess960StartingXfen(
             chess960IndexBox_->value());
     }
-    whitePlayerNameLabel_->setText(QStringLiteral("WHITE  ·  %1").arg(QFileInfo(whitePath).completeBaseName()));
-    blackPlayerNameLabel_->setText(QStringLiteral("BLACK  ·  %1").arg(QFileInfo(blackPath).completeBaseName()));
+    whitePlayerNameLabel_->setText(QStringLiteral("WHITE  ·  %1").arg(whiteProfileCopy.name));
+    blackPlayerNameLabel_->setText(QStringLiteral("BLACK  ·  %1").arg(blackProfileCopy.name));
     updatePlayerStrips(match::Side::White);
 
     connect(controller_, &match::EngineMatchController::stateChanged,
@@ -449,10 +454,8 @@ void MatchSessionWidget::refreshEngineInfo(match::Side side, const uci::EngineIn
 
 void MatchSessionWidget::setMatchControlsEnabled(bool enabled)
 {
-    whiteEnginePath_->setEnabled(enabled);
-    blackEnginePath_->setEnabled(enabled);
-    whiteBrowseButton_->setEnabled(enabled);
-    blackBrowseButton_->setEnabled(enabled);
+    whiteEngineBox_->setEnabled(enabled);
+    blackEngineBox_->setEnabled(enabled);
     timeControlBox_->setEnabled(enabled);
     variantBox_->setEnabled(enabled);
     chess960IndexBox_->setEnabled(enabled

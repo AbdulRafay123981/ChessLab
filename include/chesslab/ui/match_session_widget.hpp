@@ -1,6 +1,7 @@
 #pragma once
 
 #include "chesslab/match/engine_match_controller.hpp"
+#include "chesslab/engines/engine_registry.hpp"
 
 #include <QWidget>
 
@@ -23,11 +24,10 @@ class MatchSessionWidget final : public QWidget {
     Q_OBJECT
 
 public:
-    explicit MatchSessionWidget(QWidget* parent = nullptr);
+    explicit MatchSessionWidget(engines::EngineRegistry* registry, QWidget* parent = nullptr);
 
 private slots:
-    void chooseWhiteEngine();
-    void chooseBlackEngine();
+    void refreshEngineChoices();
     void startMatch();
     void stopMatch();
     void refreshClocks();
@@ -44,8 +44,9 @@ private:
     [[nodiscard]] static QString formatClock(
         const std::optional<std::int64_t>& milliseconds);
 
-    QLineEdit* whiteEnginePath_ = nullptr;
-    QLineEdit* blackEnginePath_ = nullptr;
+    QComboBox* whiteEngineBox_ = nullptr;
+    QComboBox* blackEngineBox_ = nullptr;
+    engines::EngineRegistry* registry_ = nullptr;
     QComboBox* timeControlBox_ = nullptr;
     QComboBox* variantBox_ = nullptr;
     QSpinBox* chess960IndexBox_ = nullptr;

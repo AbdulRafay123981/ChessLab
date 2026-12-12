@@ -4,6 +4,7 @@
 #include "chesslab/ui/workspace_layout.hpp"
 #include "chesslab/ui/workspace_style.hpp"
 
+#include <QComboBox>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QGridLayout>
@@ -50,8 +51,8 @@ QString analysisScore(const uci::EngineInfo& info)
 
 } // namespace
 
-AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
-    : QWidget(parent)
+AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, QWidget* parent)
+    : QWidget(parent), registry_(registry)
 {
     setMinimumSize(900, 620);
     setAutoFillBackground(true);
@@ -106,15 +107,19 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     auto* engineTitle=new QLabel(QStringLiteral("Analysis engine"),engineCard);
     engineTitle->setStyleSheet(QStringLiteral("font-size:10pt;font-weight:650;color:#e6eaf0;"));
     engineLayout->addWidget(engineTitle);
-    auto* pathRow=new QHBoxLayout;
-    enginePath_=new QLineEdit(engineCard);
-    enginePath_->setPlaceholderText(QStringLiteral("Choose a UCI engine executable…"));
-    enginePath_->setFixedHeight(36);
-    engineBrowseButton_=new QPushButton(QStringLiteral("Browse"),engineCard);
-    engineBrowseButton_->setFixedSize(84,36);
-    pathRow->addWidget(enginePath_,1); pathRow->addWidget(engineBrowseButton_);
-    engineLayout->addLayout(pathRow);
-    connect(engineBrowseButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::chooseEngine);
+    engineBox_=new QComboBox(engineCard);
+    engineBox_->setFixedHeight(36);
+    engineLayout->addWidget(engineBox_);
+    const auto refreshEngines=[this] {
+        const QString previous=engineBox_->currentData().toString();
+        engineBox_->clear();
+        for(const auto& profile:registry_->profiles()) engineBox_->addItem(profile.name,profile.id);
+        const int index=engineBox_->findData(previous);
+        if(index>=0) engineBox_->setCurrentIndex(index);
+        if(engineBox_->count()==0) engineBox_->addItem(QStringLiteral("Import an engine in Engines"),QString());
+    };
+    refreshEngines();
+    connect(registry_,&engines::EngineRegistry::profilesChanged,this,refreshEngines);
 
     auto* limits=new QHBoxLayout;
     limits->setSpacing(12);
@@ -247,12 +252,6 @@ AnalysisSessionWidget::~AnalysisSessionWidget()
     }
 }
 
-void AnalysisSessionWidget::chooseEngine()
-{
-    const auto path = QFileDialog::getOpenFileName(this, QStringLiteral("Choose analysis engine"));
-    if (!path.isEmpty()) enginePath_->setText(path);
-}
-
 void AnalysisSessionWidget::loadPosition()
 {
     chess::Position candidate;
@@ -286,12 +285,13 @@ void AnalysisSessionWidget::loadPosition()
 
 void AnalysisSessionWidget::startAnalysis()
 {
-    const QString path = enginePath_->text().trimmed();
-    if (!QFileInfo(path).isFile()) {
-        QMessageBox::warning(this, QStringLiteral("Engine required"),
-                             QStringLiteral("Choose a valid UCI engine executable first."));
+    const auto* selected=registry_->find(engineBox_->currentData().toString());
+    if(!selected || !QFileInfo(selected->program).isFile()) {
+        QMessageBox::warning(this,QStringLiteral("Engine required"),
+            QStringLiteral("Import a valid UCI engine in the Engines section and select it here."));
         return;
     }
+    const auto profile=*selected;
     chess::Position candidate;
     if (!candidate.loadFen(fenInput_->text().trimmed().toStdString())) {
         QMessageBox::warning(this, QStringLiteral("Invalid FEN"),
@@ -346,7 +346,7 @@ void AnalysisSessionWidget::startAnalysis()
     pvLabel_->setText(QStringLiteral("Waiting for engine…"));
     statusLabel_->setText(QStringLiteral("Launching engine and negotiating UCI…"));
     setBusy(true);
-    engine_->start(path);
+    engine_->start(profile.program,profile.arguments);
 }
 
 void AnalysisSessionWidget::stopAnalysis()
@@ -365,8 +365,7 @@ void AnalysisSessionWidget::setBusy(bool busy)
     nextMoveButton_->setEnabled(!busy && historyIndex_ + 1 < static_cast<int>(positionHistory_.size()));
     analyseButton_->setEnabled(!busy);
     stopButton_->setEnabled(busy);
-    enginePath_->setEnabled(!busy);
-    engineBrowseButton_->setEnabled(!busy);
+    engineBox_->setEnabled(!busy);
     fenInput_->setEnabled(!busy);
     loadPositionButton_->setEnabled(!busy);
     depthInput_->setEnabled(!busy);

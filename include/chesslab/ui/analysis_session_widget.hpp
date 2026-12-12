@@ -1,6 +1,7 @@
 #pragma once
 
 #include "chesslab/chess/position.hpp"
+#include "chesslab/engines/engine_registry.hpp"
 #include "chesslab/uci/engine_process.hpp"
 
 #include <QWidget>
@@ -12,6 +13,7 @@ class QLineEdit;
 class QPushButton;
 class QListWidget;
 class QSpinBox;
+class QComboBox;
 
 namespace chesslab::ui {
 
@@ -21,11 +23,10 @@ class AnalysisSessionWidget final : public QWidget {
     Q_OBJECT
 
 public:
-    explicit AnalysisSessionWidget(QWidget* parent = nullptr);
+    explicit AnalysisSessionWidget(engines::EngineRegistry* registry, QWidget* parent = nullptr);
     ~AnalysisSessionWidget() override;
 
 private:
-    void chooseEngine();
     void loadPosition();
     void startAnalysis();
     void stopAnalysis();
@@ -39,7 +40,8 @@ private:
     void showInfo(const uci::EngineInfo& info);
     void showError(const QString& message);
 
-    QLineEdit* enginePath_ = nullptr;
+    QComboBox* engineBox_ = nullptr;
+    engines::EngineRegistry* registry_ = nullptr;
     QLineEdit* fenInput_ = nullptr;
     QSpinBox* depthInput_ = nullptr;
     QSpinBox* multiPvInput_ = nullptr;
