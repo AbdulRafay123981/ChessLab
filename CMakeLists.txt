@@ -80,11 +80,13 @@ add_executable(chesslab
     include/chesslab/ui/analysis_session_widget.hpp
     include/chesslab/ui/chess_board_widget.hpp
     include/chesslab/ui/workspace_layout.hpp
+    include/chesslab/ui/workspace_style.hpp
     src/ui/main_window.cpp
     src/ui/match_session_widget.cpp
     src/ui/analysis_session_widget.cpp
     src/ui/chess_board_widget.cpp
     src/ui/workspace_layout.cpp
+    src/ui/workspace_style.cpp
     resources/chesslab.qrc
 )
 target_link_libraries(chesslab

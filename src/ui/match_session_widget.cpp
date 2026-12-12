@@ -1,6 +1,7 @@
 #include "chesslab/ui/match_session_widget.hpp"
 #include "chesslab/ui/chess_board_widget.hpp"
 #include "chesslab/ui/workspace_layout.hpp"
+#include "chesslab/ui/workspace_style.hpp"
 
 #include <QComboBox>
 #include <QFileDialog>
@@ -112,32 +113,11 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     : QWidget(parent)
 {
     setMinimumSize(900, 620);
-    setStyleSheet(QStringLiteral(R"(
-        QWidget { background:#0d1117; color:#e6edf3; font-family:"Segoe UI"; font-size:9pt; }
-        QLabel { background:transparent; }
-        QGroupBox { background:#161b22; border:1px solid #30363d; border-radius:8px;
-                    margin-top:0px; padding:24px 10px 10px; font-weight:650; color:#c9d1d9; }
-        QGroupBox::title { subcontrol-origin:padding; subcontrol-position:top left; left:10px; top:6px; padding:0; color:#c9d1d9; }
-        QLineEdit,QComboBox,QListWidget { background:#0d1117; color:#e6edf3; border:1px solid #30363d;
-                    border-radius:6px; padding:5px 8px; selection-background-color:#315b42; }
-        QLineEdit:focus,QComboBox:focus { border:1px solid #6eaa7a; }
-        QComboBox::drop-down { width:0; border:0; }
-        QPushButton { background:#21262d; color:#e6edf3; border:1px solid #484f58;
-                    border-radius:6px; padding:5px 10px; min-height:24px; font-weight:600; }
-        QPushButton:hover { background:#30363d; }
-        QPushButton:disabled { color:#6e7681; background:#161b22; border-color:#30363d; }
+    setStyleSheet(workspaceStyleSheet() + QStringLiteral(R"(
         QPushButton#startButton { background:#238636; border-color:#2ea043; color:white; }
         QPushButton#startButton:hover { background:#2ea043; }
         QPushButton#stopButton { background:#3b1f24; border-color:#a33b46; color:#ffb4b4; }
         QPushButton#stopButton:hover { background:#57262d; }
-        QTableWidget { background:transparent; border:0; gridline-color:#30363d; }
-        QTableWidget::item { padding:4px 8px; }
-        QHeaderView::section { background:#141b24; color:#9aa4b2; border:0; border-bottom:1px solid #30363d; padding:6px 8px; }
-        QScrollBar:vertical { background:transparent; width:8px; margin:2px 0; }
-        QScrollBar::handle:vertical { background:#484f58; border-radius:4px; min-height:24px; }
-        QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical { height:0; }
-        QSplitter::handle { background:#30363d; width:1px; }
-        QSplitter::handle:hover { background:#6eaa7a; }
     )"));
 
     auto* root = new QVBoxLayout(this);
