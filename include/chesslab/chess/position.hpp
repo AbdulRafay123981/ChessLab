@@ -52,6 +52,10 @@ public:
     // remains unchanged.
     bool loadFen(std::string_view fen, Variant variant = Variant::Standard);
 
+    // Scharnagl numbering: returns the initial Chess960 X-FEN for indices
+    // 0..959, or an empty string for an out-of-range index.
+    [[nodiscard]] static std::string chess960StartingXfen(int index);
+
     [[nodiscard]] std::string fen() const;
     [[nodiscard]] Variant variant() const noexcept;
 

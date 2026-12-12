@@ -65,6 +65,36 @@ void testChess960XfenAndCastlingNotation()
             "Chess960 castling move can be applied");
 }
 
+void testChess960ScharnaglGenerator()
+{
+    using chesslab::chess::Position;
+    using chesslab::chess::Variant;
+
+    require(Position::chess960StartingXfen(-1).empty(),
+            "negative Chess960 index is rejected");
+    require(Position::chess960StartingXfen(960).empty(),
+            "Chess960 index above 959 is rejected");
+    require(Position::chess960StartingXfen(518)
+                == "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w HAha - 0 1",
+            "Scharnagl index 518 produces the orthodox starting array");
+
+    std::vector<std::string> generated;
+    generated.reserve(960);
+    for (int index = 0; index < 960; ++index) {
+        const auto xfen = Position::chess960StartingXfen(index);
+        require(!xfen.empty(), "every valid Chess960 index generates an X-FEN");
+        require(std::find(generated.begin(), generated.end(), xfen) == generated.end(),
+                "every Chess960 index generates a unique starting position");
+
+        Position position;
+        require(position.loadFen(xfen, Variant::Chess960),
+                "generated Chess960 X-FEN loads successfully");
+        require(position.legalMovesUci().size() == 20,
+                "every generated starting position has 20 legal moves");
+        generated.push_back(xfen);
+    }
+}
+
 void testCheckmateAndStalemate()
 {
     using chesslab::chess::GameEndReason;
@@ -150,6 +180,7 @@ int main()
     testStandardStartingPosition();
     testFailedFenLoadIsTransactional();
     testChess960XfenAndCastlingNotation();
+    testChess960ScharnaglGenerator();
     testCheckmateAndStalemate();
     testDrawRules();
 

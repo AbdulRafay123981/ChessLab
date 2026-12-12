@@ -2,6 +2,8 @@
 
 #include "chess.hpp"
 
+#include <array>
+#include <algorithm>
 #include <utility>
 
 namespace chesslab::chess {
@@ -34,6 +36,71 @@ Position& Position::operator=(const Position& other)
 
 Position::Position(Position&& other) noexcept = default;
 Position& Position::operator=(Position&& other) noexcept = default;
+
+std::string Position::chess960StartingXfen(int index)
+{
+    if (index < 0 || index >= 960) {
+        return {};
+    }
+
+    // Scharnagl numbering: opposite-coloured bishops, queen, knight pair,
+    // then the remaining three squares are R-K-R.
+    std::array<char, 8> backRank{};
+    int number = index;
+
+    backRank[static_cast<std::size_t>((number % 4) * 2 + 1)] = 'B';
+    number /= 4;
+    backRank[static_cast<std::size_t>((number % 4) * 2)] = 'B';
+    number /= 4;
+
+    const auto emptyFiles = [&backRank] {
+        std::vector<int> files;
+        for (int file = 0; file < 8; ++file) {
+            if (backRank[static_cast<std::size_t>(file)] == '\0') {
+                files.push_back(file);
+            }
+        }
+        return files;
+    };
+
+    auto empty = emptyFiles();
+    backRank[static_cast<std::size_t>(empty[static_cast<std::size_t>(number % 6)])] = 'Q';
+    number /= 6;
+
+    empty = emptyFiles();
+    constexpr std::array<std::array<int, 2>, 10> knightPairs{{
+        {{0, 1}}, {{0, 2}}, {{0, 3}}, {{0, 4}}, {{1, 2}},
+        {{1, 3}}, {{1, 4}}, {{2, 3}}, {{2, 4}}, {{3, 4}}
+    }};
+    const auto pair = knightPairs[static_cast<std::size_t>(number % 10)];
+    backRank[static_cast<std::size_t>(empty[static_cast<std::size_t>(pair[0])])] = 'N';
+    backRank[static_cast<std::size_t>(empty[static_cast<std::size_t>(pair[1])])] = 'N';
+
+    empty = emptyFiles();
+    backRank[static_cast<std::size_t>(empty[0])] = 'R';
+    backRank[static_cast<std::size_t>(empty[1])] = 'K';
+    backRank[static_cast<std::size_t>(empty[2])] = 'R';
+
+    std::string whiteRank(backRank.begin(), backRank.end());
+    std::string blackRank = whiteRank;
+    std::transform(blackRank.begin(), blackRank.end(), blackRank.begin(),
+                   [](unsigned char piece) {
+                       return static_cast<char>(piece - 'A' + 'a');
+                   });
+
+    const int kingFile = empty[1];
+    const int queenSideRookFile = empty[0];
+    const int kingSideRookFile = empty[2];
+    const char whiteKingSide = static_cast<char>('A' + kingSideRookFile);
+    const char whiteQueenSide = static_cast<char>('A' + queenSideRookFile);
+    const char blackKingSide = static_cast<char>('a' + kingSideRookFile);
+    const char blackQueenSide = static_cast<char>('a' + queenSideRookFile);
+    (void)kingFile;
+
+    return blackRank + "/pppppppp/8/8/8/8/PPPPPPPP/" + whiteRank
+        + " w " + whiteKingSide + whiteQueenSide
+        + blackKingSide + blackQueenSide + " - 0 1";
+}
 
 bool Position::loadFen(std::string_view fen, Variant variant)
 {
