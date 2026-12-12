@@ -457,12 +457,6 @@ void AnalysisSessionWidget::handleSearchStopped()
 void AnalysisSessionWidget::startAnalysis()
 {
     const auto* selected=registry_ ? registry_->find(engineBox_->currentData().toString()) : nullptr;
-    if (position_.variant() == chess::Variant::Chess960 && engine_
-        && engine_->isRunning() && !engineSupportsChess960_) {
-        QMessageBox::warning(this, QStringLiteral("Chess960 unsupported"),
-            QStringLiteral("The selected engine does not advertise UCI_Chess960. Choose a Chess960-capable engine."));
-        return;
-    }
     if(!selected || !QFileInfo(selected->program).isFile()) {
         QMessageBox::warning(this,QStringLiteral("Engine required"),
             QStringLiteral("Import a valid UCI engine in the Engines section and select it here."));
