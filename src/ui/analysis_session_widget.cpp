@@ -383,11 +383,33 @@ void AnalysisSessionWidget::showInfo(const uci::EngineInfo& info)
     if (info.nodesPerSecond) npsValueLabel_->setText(QString::number(*info.nodesPerSecond));
     if (info.multiPv) engineName_->setText(QStringLiteral("Line %1").arg(*info.multiPv));
 
+    // UCI engines report PV moves in coordinate notation (e2e4). Convert
+    // each move against a copy of the root position so SAN disambiguation,
+    // captures, checks, castling and promotions are all handled correctly.
+    chess::Position pvPosition = position_;
+    const auto fenFields = QString::fromStdString(pvPosition.fen()).split(QLatin1Char(' '));
+    int moveNumber = fenFields.size() > 5 ? fenFields[5].toInt() : 1;
+    bool firstPvMove = true;
     QStringList moves;
-    for (const auto& move : info.principalVariation)
-        moves.push_back(QString::fromStdString(move));
+    for (const auto& uciMove : info.principalVariation) {
+        const bool whiteToMove = pvPosition.whiteToMove();
+        const std::string san = pvPosition.sanUci(uciMove);
+        if (san.empty() || !pvPosition.playUci(uciMove)) break;
+
+        QString token;
+        if (whiteToMove) {
+            token = QStringLiteral("%1. %2").arg(moveNumber).arg(QString::fromStdString(san));
+        } else if (firstPvMove) {
+            token = QStringLiteral("%1... %2").arg(moveNumber).arg(QString::fromStdString(san));
+        } else {
+            token = QString::fromStdString(san);
+        }
+        moves.push_back(token);
+        if (!whiteToMove) ++moveNumber;
+        firstPvMove = false;
+    }
     if (!moves.isEmpty()) {
-        pvLabel_->setText(QStringLiteral("PV  ") + moves.mid(0, 24).join(QLatin1Char(' ')));
+        pvLabel_->setText(moves.mid(0, 24).join(QLatin1Char(' ')));
     }
 }
 
