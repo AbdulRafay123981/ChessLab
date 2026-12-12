@@ -26,6 +26,7 @@
 #include <QSvgRenderer>
 #include <QHash>
 #include <QSizePolicy>
+#include <QSpinBox>
 #include <QStringList>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -146,6 +147,45 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     auto* browseSpacer = new QWidget(setup); browseSpacer->setFixedWidth(72); browseSpacer->setStyleSheet(QStringLiteral("background:transparent;border:0;"));
     timeRow->addWidget(browseSpacer);
     setupLayout->addLayout(timeRow);
+
+    auto* variantRow = new QHBoxLayout;
+    variantRow->setSpacing(6);
+    auto* variantLabel = new QLabel(QStringLiteral("VARIANT"), setup);
+    variantLabel->setFixedWidth(48);
+    variantLabel->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:400;"));
+    variantBox_ = new QComboBox(setup);
+    variantBox_->addItem(QStringLiteral("Standard Chess"),
+                         static_cast<int>(chess::Variant::Standard));
+    variantBox_->addItem(QStringLiteral("Chess960"),
+                         static_cast<int>(chess::Variant::Chess960));
+    variantBox_->setFixedHeight(34);
+    variantRow->addWidget(variantLabel);
+    variantRow->addWidget(variantBox_, 1);
+    auto* variantSpacer = new QWidget(setup);
+    variantSpacer->setFixedWidth(72);
+    variantSpacer->setStyleSheet(QStringLiteral("background:transparent;border:0;"));
+    variantRow->addWidget(variantSpacer);
+    setupLayout->addLayout(variantRow);
+
+    auto* chess960Row = new QHBoxLayout;
+    chess960Row->setSpacing(6);
+    chess960IndexLabel_ = new QLabel(QStringLiteral("960 INDEX"), setup);
+    chess960IndexLabel_->setFixedWidth(68);
+    chess960IndexLabel_->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:400;"));
+    chess960IndexBox_ = new QSpinBox(setup);
+    chess960IndexBox_->setRange(0, 959);
+    chess960IndexBox_->setValue(518);
+    chess960IndexBox_->setFixedHeight(34);
+    chess960IndexBox_->setEnabled(false);
+    chess960IndexLabel_->setEnabled(false);
+    chess960Row->addWidget(chess960IndexLabel_);
+    chess960Row->addWidget(chess960IndexBox_, 1);
+    auto* indexSpacer = new QWidget(setup);
+    indexSpacer->setFixedWidth(72);
+    indexSpacer->setStyleSheet(QStringLiteral("background:transparent;border:0;"));
+    chess960Row->addWidget(indexSpacer);
+    setupLayout->addLayout(chess960Row);
+
     auto* actions=new QHBoxLayout;
     startButton_=new QPushButton(QStringLiteral("Start match"),setup); startButton_->setObjectName(QStringLiteral("startButton"));
     startButton_->setFixedHeight(36);
@@ -209,6 +249,29 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
             whiteClockLabel_->setText(preview); blackClockLabel_->setText(preview);
         }
     });
+    const auto refreshStartingPosition = [this] {
+        if (variantBox_->currentData().toInt()
+            == static_cast<int>(chess::Variant::Chess960)) {
+            const auto xfen = chess::Position::chess960StartingXfen(
+                chess960IndexBox_->value());
+            renderBoard(xfen);
+            statusLabel_->setText(QStringLiteral("Chess960 starting position · Scharnagl index %1")
+                                      .arg(chess960IndexBox_->value()));
+        } else {
+            renderBoard(chess::Position{}.fen());
+            statusLabel_->setText(QStringLiteral("Standard chess starting position."));
+        }
+    };
+    connect(variantBox_, qOverload<int>(&QComboBox::currentIndexChanged),
+            this, [this, refreshStartingPosition](int) {
+                const bool chess960 = variantBox_->currentData().toInt()
+                    == static_cast<int>(chess::Variant::Chess960);
+                chess960IndexBox_->setEnabled(chess960);
+                chess960IndexLabel_->setEnabled(chess960);
+                refreshStartingPosition();
+            });
+    connect(chess960IndexBox_, qOverload<int>(&QSpinBox::valueChanged),
+            this, [refreshStartingPosition](int) { refreshStartingPosition(); });
     connect(startButton_,&QPushButton::clicked,this,&MatchSessionWidget::startMatch);
     connect(stopButton_,&QPushButton::clicked,this,&MatchSessionWidget::stopMatch);
     displayTimer_=new QTimer(this); displayTimer_->setInterval(50);
@@ -268,6 +331,11 @@ void MatchSessionWidget::startMatch()
     config.whiteEngine.program = whitePath;
     config.blackEngine.program = blackPath;
     config.timeControl = selectedTimeControl();
+    config.variant = static_cast<chess::Variant>(variantBox_->currentData().toInt());
+    if (config.variant == chess::Variant::Chess960) {
+        config.startingFen = chess::Position::chess960StartingXfen(
+            chess960IndexBox_->value());
+    }
     whitePlayerNameLabel_->setText(QStringLiteral("WHITE  ·  %1").arg(QFileInfo(whitePath).completeBaseName()));
     blackPlayerNameLabel_->setText(QStringLiteral("BLACK  ·  %1").arg(QFileInfo(blackPath).completeBaseName()));
     updatePlayerStrips(match::Side::White);
@@ -376,6 +444,13 @@ void MatchSessionWidget::setMatchControlsEnabled(bool enabled)
     whiteBrowseButton_->setEnabled(enabled);
     blackBrowseButton_->setEnabled(enabled);
     timeControlBox_->setEnabled(enabled);
+    variantBox_->setEnabled(enabled);
+    chess960IndexBox_->setEnabled(enabled
+        && variantBox_->currentData().toInt()
+            == static_cast<int>(chess::Variant::Chess960));
+    chess960IndexLabel_->setEnabled(enabled
+        && variantBox_->currentData().toInt()
+            == static_cast<int>(chess::Variant::Chess960));
     startButton_->setEnabled(enabled);
     stopButton_->setEnabled(!enabled);
 }

@@ -13,6 +13,7 @@ class QLineEdit;
 class QPushButton;
 class QTimer;
 class QFrame;
+class QSpinBox;
 
 namespace chesslab::ui {
 
@@ -46,6 +47,9 @@ private:
     QLineEdit* whiteEnginePath_ = nullptr;
     QLineEdit* blackEnginePath_ = nullptr;
     QComboBox* timeControlBox_ = nullptr;
+    QComboBox* variantBox_ = nullptr;
+    QSpinBox* chess960IndexBox_ = nullptr;
+    QLabel* chess960IndexLabel_ = nullptr;
     QPushButton* whiteBrowseButton_ = nullptr;
     QPushButton* blackBrowseButton_ = nullptr;
     QPushButton* startButton_ = nullptr;
