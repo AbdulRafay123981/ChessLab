@@ -89,8 +89,19 @@ void testChess960ScharnaglGenerator()
         Position position;
         require(position.loadFen(xfen, Variant::Chess960),
                 "generated Chess960 X-FEN loads successfully");
-        require(position.legalMovesUci().size() == 20,
-                "every generated starting position has 20 legal moves");
+        const auto legalMoves = position.legalMovesUci();
+        const auto pawnMoves = std::count_if(
+            legalMoves.begin(), legalMoves.end(),
+            [](const std::string& move) {
+                return move.size() >= 4
+                    && (move[1] == '2' || move[1] == '7')
+                    && (move[3] == '3' || move[3] == '4'
+                        || move[3] == '5' || move[3] == '6');
+            });
+        require(pawnMoves == 16,
+                "every generated starting position has all 16 pawn pushes");
+        require(legalMoves.size() >= 18 && legalMoves.size() <= 24,
+                "every generated starting position has a plausible legal move count");
         generated.push_back(xfen);
     }
 }
