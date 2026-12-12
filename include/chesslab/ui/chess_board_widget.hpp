@@ -7,6 +7,7 @@
 #include <QVector>
 
 class QMouseEvent;
+class QKeyEvent;
 
 #include <string>
 

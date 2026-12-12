@@ -65,6 +65,7 @@ void ChessBoardWidget::setCoordinatesVisible(bool visible) { coordinatesVisible_
 void ChessBoardWidget::keyPressEvent(QKeyEvent* event) { if (event->key() == Qt::Key_F) { flipBoard(); event->accept(); return; } QWidget::keyPressEvent(event); }
 
 void ChessBoardWidget::mousePressEvent(QMouseEvent* event) {
+    setFocus(Qt::MouseFocusReason);
     if (!interactive_ || event->button() != Qt::LeftButton) {
         QWidget::mousePressEvent(event);
         return;
