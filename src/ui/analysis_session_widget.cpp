@@ -24,6 +24,7 @@
 #include <QHeaderView>
 #include <QShowEvent>
 #include <QMessageBox>
+#include <QSignalBlocker>
 #include <QPushButton>
 #include <QSizePolicy>
 #include <QSpinBox>
@@ -114,6 +115,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     engineBox_->setFixedHeight(36);
     engineLayout->addWidget(engineBox_);
     const auto refreshEngines=[this] {
+        const QSignalBlocker blocker(engineBox_);
         const QString previous=engineBox_->currentData().toString();
         engineBox_->clear();
         for(const auto& profile:registry_->profiles()) engineBox_->addItem(profile.name,profile.id);
@@ -140,6 +142,9 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     auto* pvColumn=new QVBoxLayout; pvColumn->setSpacing(4);
     multiPvInput_=new QSpinBox(engineCard); multiPvInput_->setRange(1,10); multiPvInput_->setValue(1); multiPvInput_->setFixedSize(170,36);
     pvColumn->addWidget(pvLabel); pvColumn->addWidget(multiPvInput_);
+    connect(multiPvInput_, qOverload<int>(&QSpinBox::valueChanged), this, [this](int count) {
+        if (linesTable_->rowCount() > count) linesTable_->setRowCount(count);
+    });
     limits->addLayout(depthColumn); limits->addLayout(pvColumn); limits->addStretch(1);
     engineLayout->addLayout(limits);
 
@@ -150,7 +155,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     engineLayout->addLayout(buttons);
     sideLayout->addWidget(engineCard);
     connect(pauseResumeButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::toggleAnalysis);
-    connect(engineBox_,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){
+    connect(engineBox_,&QComboBox::activated,this,[this](int){
         if(engine_ && engine_->isRunning()) startAnalysis();
     });
 
@@ -198,7 +203,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     outputTitle->setStyleSheet(QStringLiteral("font-size:10pt;font-weight:650;color:#e6eaf0;"));
     outputLayout->addWidget(outputTitle);
     auto* scoreRow=new QHBoxLayout;
-    auto* evaluationTitle=new QLabel(QStringLiteral("EVALUATION  ·  ENGINE POV"),outputCard);
+    auto* evaluationTitle=new QLabel(QStringLiteral("EVALUATION  ·  WHITE POV"),outputCard);
     evaluationTitle->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;font-weight:650;"));
     engineName_=new QLabel(QStringLiteral("No engine selected"),outputCard);
     engineName_->setStyleSheet(QStringLiteral("color:#c9d1d9;background:#263342;border:1px solid #465364;border-radius:10px;padding:3px 8px;font-size:8pt;"));
@@ -263,10 +268,8 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
 void AnalysisSessionWidget::showEvent(QShowEvent* event)
 {
     QWidget::showEvent(event);
-    if (!autoStartAttempted_ || !engine_ || !engine_->isRunning()) {
-        autoStartAttempted_ = true;
-        if (registry_ && !registry_->profiles().empty()) startAnalysis();
-        else statusLabel_->setText(QStringLiteral("Import an engine in Engines to begin live analysis."));
+    if (!engine_ || !engine_->isRunning()) {
+        statusLabel_->setText(QStringLiteral("Select an engine and press Resume to begin live analysis."));
     }
 }
 
@@ -336,22 +339,15 @@ void AnalysisSessionWidget::resumeAnalysis()
 
 void AnalysisSessionWidget::startAnalysis()
 {
-    const auto* selected=registry_->find(engineBox_->currentData().toString());
+    const auto* selected=registry_ ? registry_->find(engineBox_->currentData().toString()) : nullptr;
     if(!selected || !QFileInfo(selected->program).isFile()) {
         QMessageBox::warning(this,QStringLiteral("Engine required"),
             QStringLiteral("Import a valid UCI engine in the Engines section and select it here."));
         return;
     }
     const auto profile=*selected;
-    chess::Position candidate;
-    if (!candidate.loadFen(fenInput_->text().trimmed().toStdString())) {
-        QMessageBox::warning(this, QStringLiteral("Invalid FEN"),
-                             QStringLiteral("Fix the FEN before starting analysis."));
-        return;
-    }
-    position_ = candidate;
-    renderBoard(position_.fen());
-
+    // The board position is authoritative. FEN edits must be committed with
+    // Load position so move history and the displayed position cannot diverge.
     paused_ = false;
     analysisLines_.clear();
     linesTable_->setRowCount(0);
@@ -398,7 +394,7 @@ void AnalysisSessionWidget::startAnalysis()
                 if (engine_) setBusy(false);
             });
 
-    boardWidget_->setInteractive(false);
+    boardWidget_->setInteractive(true);
     engineName_->setText(QStringLiteral("Starting engine…"));
     evaluationLabel_->setText(QStringLiteral("—"));
     depthLabel_->setText(QStringLiteral("—"));
@@ -412,33 +408,34 @@ void AnalysisSessionWidget::startAnalysis()
 
 void AnalysisSessionWidget::setBusy(bool busy)
 {
-    boardWidget_->setInteractive(!busy);
-    moveList_->setEnabled(!busy);
-    previousMoveButton_->setEnabled(!busy && historyIndex_ > 0);
-    nextMoveButton_->setEnabled(!busy && historyIndex_ + 1 < static_cast<int>(positionHistory_.size()));
+    // Searching does not lock the analysis workspace. Users can change the
+    // position or navigate history while the engine is running.
+    boardWidget_->setInteractive(true);
+    moveList_->setEnabled(true);
+    previousMoveButton_->setEnabled(historyIndex_ > 0);
+    nextMoveButton_->setEnabled(historyIndex_ + 1 < static_cast<int>(positionHistory_.size()));
     pauseResumeButton_->setEnabled(true);
     if (busy && !paused_) pauseResumeButton_->setText(QStringLiteral("Ⅱ  Pause"));
-    engineBox_->setEnabled(!busy);
-    fenInput_->setEnabled(!busy);
-    loadPositionButton_->setEnabled(!busy);
-    multiPvInput_->setEnabled(!busy);
+    engineBox_->setEnabled(true);
+    fenInput_->setEnabled(true);
+    loadPositionButton_->setEnabled(true);
+    multiPvInput_->setEnabled(true);
 }
 
 void AnalysisSessionWidget::showInfo(const uci::EngineInfo& info)
 {
     const int lineNumber = info.multiPv.value_or(1);
     analysisLines_[lineNumber] = info;
-    if (info.score) {
-        auto scoreInfo = info;
-        if (!position_.whiteToMove()) scoreInfo.score->value = -scoreInfo.score->value;
-        evaluationLabel_->setText(analysisScore(scoreInfo));
+    if (lineNumber == 1) {
+        if (info.score) {
+            auto scoreInfo = info;
+            if (!position_.whiteToMove()) scoreInfo.score->value = -scoreInfo.score->value;
+            evaluationLabel_->setText(analysisScore(scoreInfo));
+        }
+        if (info.depth) depthLabel_->setText(QString::number(*info.depth));
+        if (info.nodes) nodesValueLabel_->setText(QString::number(*info.nodes));
+        if (info.nodesPerSecond) npsValueLabel_->setText(QString::number(*info.nodesPerSecond));
     }
-    QString metrics;
-    if (info.depth) metrics += QStringLiteral("Depth  %1").arg(*info.depth);
-    if (info.depth) depthLabel_->setText(QString::number(*info.depth));
-    if (info.nodes) nodesValueLabel_->setText(QString::number(*info.nodes));
-    if (info.nodesPerSecond) npsValueLabel_->setText(QString::number(*info.nodesPerSecond));
-    engineName_->setText(QStringLiteral("%1 lines").arg(std::max(1,multiPvInput_->value())));
 
     // UCI engines report PV moves in coordinate notation (e2e4). Convert
     // each move against a copy of the root position so SAN disambiguation,
@@ -474,7 +471,11 @@ void AnalysisSessionWidget::showInfo(const uci::EngineInfo& info)
             item->setText(value);
         };
         QString lineScore = QStringLiteral("—");
-        if (info.score) { auto score = *info.score; if (!position_.whiteToMove()) score.value = -score.value; lineScore = analysisScore(uci::EngineInfo{.score=score}); }
+        if (info.score) {
+            auto scoreInfo = info;
+            if (!position_.whiteToMove()) scoreInfo.score->value = -scoreInfo.score->value;
+            lineScore = analysisScore(scoreInfo);
+        }
         setCell(0,QString::number(lineNumber));
         setCell(1,lineScore);
         setCell(2,info.depth ? QString::number(*info.depth) : QStringLiteral("—"));
