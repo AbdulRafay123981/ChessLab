@@ -55,17 +55,20 @@ EngineMatchController::EngineMatchController(QObject* parent)
                     handleBestMove(side, move);
                 });
         connect(engines_[i], &uci::EngineProcess::engineErrorOccurred,
-                this, [this](const QString& message) {
+                this, [this, side](const QString& message) {
                     if (state_ == MatchState::Starting
                         || state_ == MatchState::Running) {
-                        fail(message);
+                        fail(message, MatchEndReason::EngineError, side);
                     }
                 });
         connect(engines_[i], &uci::EngineProcess::processFinished,
-                this, [this](int, QProcess::ExitStatus) {
+                this, [this, side](int, QProcess::ExitStatus) {
                     if (state_ == MatchState::Starting
                         || state_ == MatchState::Running) {
-                        fail(QStringLiteral("An engine process exited unexpectedly."));
+                        fail(QStringLiteral("The %1 engine process exited unexpectedly.")
+                                 .arg(side == Side::White ? QStringLiteral("White")
+                                                          : QStringLiteral("Black")),
+                             MatchEndReason::EngineError, side);
                     }
                 });
     }
@@ -129,7 +132,7 @@ void EngineMatchController::stop()
         return;
     }
 
-    finish(chess::GameOutcome::Draw, MatchEndReason::Aborted);
+    finish(chess::GameOutcome::NoResult, MatchEndReason::Aborted);
 }
 
 MatchState EngineMatchController::state() const noexcept
@@ -376,12 +379,14 @@ void EngineMatchController::handleBestMove(
 
     if (!position_.isLegalUci(bestMove.move)) {
         fail(QStringLiteral("Engine returned an illegal move: ")
-             + QString::fromStdString(bestMove.move));
+                 + QString::fromStdString(bestMove.move),
+             MatchEndReason::IllegalMove, side);
         return;
     }
 
     if (!position_.playUci(bestMove.move)) {
-        fail(QStringLiteral("The engine move could not be applied to the position."));
+        fail(QStringLiteral("The engine move could not be applied to the position."),
+             MatchEndReason::IllegalMove, side);
         return;
     }
 
@@ -457,9 +462,24 @@ void EngineMatchController::finish(
     emit matchFinished(*result_);
 }
 
-void EngineMatchController::fail(const QString& message)
+void EngineMatchController::fail(const QString& message,
+                                    MatchEndReason reason,
+                                    std::optional<Side> offendingSide)
 {
     if (state_ == MatchState::Finished || state_ == MatchState::Error) {
+        return;
+    }
+
+    // A failure during a live game is a forfeit. A startup failure is a
+    // setup error because the match has not begun.
+    if (state_ == MatchState::Running && offendingSide
+        && (reason == MatchEndReason::EngineError
+            || reason == MatchEndReason::IllegalMove)) {
+        const auto winner = opposite(*offendingSide);
+        errorString_ = message;
+        finish(winner == Side::White ? chess::GameOutcome::WhiteWins
+                                     : chess::GameOutcome::BlackWins,
+               reason);
         return;
     }
 
