@@ -416,6 +416,9 @@ void AnalysisSessionWidget::startAnalysis()
     analysisLines_.clear();
     linesTable_->setRowCount(0);
     if (engine_) {
+        // Detach the old process before scheduling deletion so its eventual
+        // finished signal cannot mutate the newly selected engine's state.
+        disconnect(engine_, nullptr, this, nullptr);
         engine_->quit();
         engine_->deleteLater();
         engine_ = nullptr;
