@@ -2,6 +2,8 @@
 #include <QPainter>
 #include <QMouseEvent>
 #include <QKeyEvent>
+#include <QMenu>
+#include <QAction>
 #include <QPaintEvent>
 #include <QSvgRenderer>
 #include <QHash>
@@ -66,6 +68,18 @@ void ChessBoardWidget::keyPressEvent(QKeyEvent* event) { if (event->key() == Qt:
 
 void ChessBoardWidget::mousePressEvent(QMouseEvent* event) {
     setFocus(Qt::MouseFocusReason);
+    if (event->button() == Qt::RightButton) {
+        QMenu menu(this);
+        QAction* flipAction = menu.addAction(QStringLiteral("Flip board"));
+        QAction* coordinatesAction = menu.addAction(QStringLiteral("Show coordinates"));
+        coordinatesAction->setCheckable(true);
+        coordinatesAction->setChecked(coordinatesVisible_);
+        QAction* chosen = menu.exec(event->globalPos());
+        if (chosen == flipAction) flipBoard();
+        else if (chosen == coordinatesAction) setCoordinatesVisible(coordinatesAction->isChecked());
+        event->accept();
+        return;
+    }
     if (!interactive_ || event->button() != Qt::LeftButton) {
         QWidget::mousePressEvent(event);
         return;
