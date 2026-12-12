@@ -35,6 +35,9 @@ private:
     void toggleAnalysis();
     void resumeAnalysis();
     void startAnalysis();
+    void requestSearch();
+    void beginSearch();
+    void handleSearchStopped();
     void renderBoard(const std::string& fen);
     void handleBoardSquareClicked(int file, int rank);
     void handleBoardMoveRequested(int fromFile, int fromRank, int toFile, int toRank);
@@ -66,9 +69,12 @@ private:
     QLabel* historyLabel_ = nullptr;
     chess::Position position_;
     uci::EngineProcess* engine_ = nullptr;
+    enum class SearchState { Idle, Starting, Searching, Stopping, Paused };
+    SearchState searchState_ = SearchState::Idle;
     bool waitingForReady_ = false;
+    bool desiredSearching_ = false;
+    bool restartAfterStop_ = false;
     bool paused_ = false;
-    bool autoStartAttempted_ = false;
     std::map<int, uci::EngineInfo> analysisLines_;
     int selectedSquare_ = -1;
     std::string lastMoveUci_;

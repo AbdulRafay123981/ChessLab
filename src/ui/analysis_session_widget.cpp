@@ -156,7 +156,9 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     sideLayout->addWidget(engineCard);
     connect(pauseResumeButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::toggleAnalysis);
     connect(engineBox_,&QComboBox::activated,this,[this](int){
-        if(engine_ && engine_->isRunning()) startAnalysis();
+        const bool shouldResume = desiredSearching_ || searchState_ == SearchState::Searching;
+        startAnalysis();
+        desiredSearching_ = shouldResume;
     });
 
     auto* historyCard = new QFrame(side);
@@ -314,27 +316,86 @@ void AnalysisSessionWidget::loadPosition()
 
 void AnalysisSessionWidget::toggleAnalysis()
 {
-    if (paused_) { resumeAnalysis(); return; }
-    if (engine_ && engine_->isRunning()) {
+    if (searchState_ == SearchState::Searching || searchState_ == SearchState::Starting) {
+        desiredSearching_ = false;
         paused_ = true;
-        engine_->stopSearch();
+        if (searchState_ == SearchState::Searching) {
+            searchState_ = SearchState::Stopping;
+            engine_->stopSearch();
+        }
         pauseResumeButton_->setText(QStringLiteral("▶  Resume"));
         statusLabel_->setText(QStringLiteral("Pausing analysis…"));
-    } else startAnalysis();
+        return;
+    }
+    resumeAnalysis();
 }
 
 void AnalysisSessionWidget::resumeAnalysis()
 {
-    if (!engine_ || !engine_->isRunning()) { paused_ = false; startAnalysis(); return; }
+    desiredSearching_ = true;
     paused_ = false;
-    setBusy(true);
-    pauseResumeButton_->setText(QStringLiteral("Ⅱ  Pause"));
+    if (!engine_ || !engine_->isRunning()) {
+        startAnalysis();
+        return;
+    }
+    if (searchState_ == SearchState::Stopping) {
+        restartAfterStop_ = true;
+        statusLabel_->setText(QStringLiteral("Waiting for the previous search to stop…"));
+        return;
+    }
+    if (searchState_ == SearchState::Starting) return;
+    requestSearch();
+}
+
+void AnalysisSessionWidget::requestSearch()
+{
+    if (!engine_ || !engine_->isRunning() || !engine_->isUciReady()) return;
+    if (searchState_ == SearchState::Searching) {
+        searchState_ = SearchState::Stopping;
+        restartAfterStop_ = true;
+        engine_->stopSearch();
+        statusLabel_->setText(QStringLiteral("Updating analysis position…"));
+        return;
+    }
+    if (searchState_ == SearchState::Stopping) {
+        restartAfterStop_ = true;
+        return;
+    }
+    beginSearch();
+}
+
+void AnalysisSessionWidget::beginSearch()
+{
+    if (!engine_ || !engine_->isRunning() || !engine_->isUciReady() || !desiredSearching_) {
+        searchState_ = desiredSearching_ ? SearchState::Starting : SearchState::Paused;
+        return;
+    }
     engine_->setOption("MultiPV", std::to_string(multiPvInput_->value()));
     engine_->setPositionFen(position_.fen());
     uci::GoLimits limits;
     limits.infinite = true;
+    searchState_ = SearchState::Searching;
+    restartAfterStop_ = false;
     engine_->go(limits);
+    setBusy(true);
+    pauseResumeButton_->setText(QStringLiteral("Ⅱ  Pause"));
     statusLabel_->setText(QStringLiteral("Analysis running…"));
+}
+
+void AnalysisSessionWidget::handleSearchStopped()
+{
+    if (restartAfterStop_ && desiredSearching_) {
+        restartAfterStop_ = false;
+        beginSearch();
+        return;
+    }
+    searchState_ = desiredSearching_ ? SearchState::Idle : SearchState::Paused;
+    if (desiredSearching_) beginSearch();
+    else {
+        statusLabel_->setText(QStringLiteral("Analysis paused."));
+        pauseResumeButton_->setText(QStringLiteral("▶  Resume"));
+        setBusy(false);
+    }
 }
 
 void AnalysisSessionWidget::startAnalysis()
@@ -349,10 +410,14 @@ void AnalysisSessionWidget::startAnalysis()
     // The board position is authoritative. FEN edits must be committed with
     // Load position so move history and the displayed position cannot diverge.
     paused_ = false;
+    desiredSearching_ = true;
+    searchState_ = SearchState::Starting;
+    restartAfterStop_ = false;
     analysisLines_.clear();
     linesTable_->setRowCount(0);
     if (engine_) {
-        delete engine_;
+        engine_->quit();
+        engine_->deleteLater();
         engine_ = nullptr;
     }
     engine_ = new uci::EngineProcess(this);
@@ -366,32 +431,39 @@ void AnalysisSessionWidget::startAnalysis()
     connect(engine_, &uci::EngineProcess::readyForCommand, this, [this] {
         if (!waitingForReady_ || !engine_) return;
         waitingForReady_ = false;
-        engine_->setPositionFen(position_.fen());
-        uci::GoLimits limits;
-        limits.infinite = true;
-        engine_->go(limits);
-        pauseResumeButton_->setText(QStringLiteral("Ⅱ  Pause"));
-        statusLabel_->setText(QStringLiteral("Analysis running…"));
+        searchState_ = SearchState::Idle;
+        if (desiredSearching_) beginSearch();
+        else {
+            searchState_ = SearchState::Paused;
+            pauseResumeButton_->setText(QStringLiteral("▶  Resume"));
+            statusLabel_->setText(QStringLiteral("Analysis paused."));
+        }
     });
     connect(engine_, &uci::EngineProcess::infoReceived,
             this, &AnalysisSessionWidget::showInfo);
     connect(engine_, &uci::EngineProcess::bestMoveReceived, this,
             [this](const uci::BestMove& best) {
-                if (paused_) {
-                    statusLabel_->setText(QStringLiteral("Analysis paused."));
-                    setBusy(false);
-                    pauseResumeButton_->setText(QStringLiteral("▶  Resume"));
+                if (searchState_ == SearchState::Stopping || restartAfterStop_) {
+                    handleSearchStopped();
                     return;
                 }
+                searchState_ = SearchState::Idle;
+                desiredSearching_ = false;
                 statusLabel_->setText(QStringLiteral("Search finished. Best move: %1")
                                       .arg(QString::fromStdString(best.move)));
+                pauseResumeButton_->setText(QStringLiteral("▶  Resume"));
                 setBusy(false);
             });
     connect(engine_, &uci::EngineProcess::engineErrorOccurred,
             this, &AnalysisSessionWidget::showError);
     connect(engine_, &uci::EngineProcess::processFinished, this,
             [this](int, QProcess::ExitStatus) {
-                if (engine_) setBusy(false);
+                if (engine_) {
+                    searchState_ = SearchState::Idle;
+                    desiredSearching_ = false;
+                    setBusy(false);
+                    statusLabel_->setText(QStringLiteral("Engine process exited."));
+                }
             });
 
     boardWidget_->setInteractive(true);
@@ -486,7 +558,11 @@ void AnalysisSessionWidget::showInfo(const uci::EngineInfo& info)
 
 void AnalysisSessionWidget::showError(const QString& message)
 {
+    desiredSearching_ = false;
+    restartAfterStop_ = false;
+    searchState_ = SearchState::Idle;
     statusLabel_->setText(QStringLiteral("Engine error: ") + message);
+    pauseResumeButton_->setText(QStringLiteral("▶  Resume"));
     setBusy(false);
 }
 
@@ -562,8 +638,8 @@ void AnalysisSessionWidget::handleBoardMoveRequested(int fromFile, int fromRank,
     npsValueLabel_->setText(QStringLiteral("—"));
     linesTable_->setRowCount(0);
     analysisLines_.clear();
-    statusLabel_->setText(QStringLiteral("Position updated. Live analysis will restart."));
-    if (engine_ && engine_->isRunning()) startAnalysis();
+    statusLabel_->setText(QStringLiteral("Position updated. Refreshing analysis…"));
+    if (engine_ && engine_->isRunning()) requestSearch();
 }
 
 void AnalysisSessionWidget::navigateHistory(int index)
@@ -590,7 +666,7 @@ void AnalysisSessionWidget::navigateHistory(int index)
     linesTable_->setRowCount(0);
     analysisLines_.clear();
     statusLabel_->setText(QStringLiteral("Viewing history position %1 of %2.").arg(index).arg(positionHistory_.size() - 1));
-    if (engine_ && engine_->isRunning()) startAnalysis();
+    if (engine_ && engine_->isRunning()) requestSearch();
     refreshHistoryControls();
 }
 
