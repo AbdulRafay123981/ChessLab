@@ -1,104 +1,105 @@
 #include "chesslab/ui/main_window.hpp"
-
-#include "chesslab/ui/match_session_widget.hpp"
 #include "chesslab/ui/analysis_session_widget.hpp"
+#include "chesslab/ui/engine_library_widget.hpp"
+#include "chesslab/ui/match_session_widget.hpp"
 
+#include <QCoreApplication>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
-#include <QTabBar>
-#include <QTabWidget>
+#include <QSettings>
+#include <QStackedWidget>
 #include <QVBoxLayout>
 #include <QWidget>
 
 namespace chesslab::ui {
 
 MainWindow::MainWindow(QWidget* parent)
-    : QMainWindow(parent)
+    : QMainWindow(parent), registry_()
 {
     setWindowTitle(QStringLiteral("ChessLab"));
-    setStyleSheet(QStringLiteral("QMainWindow,QWidget#centralwidget { background:#0f141b; color:#e6eaf0; }"));
-    resize(1380, 900);
-    // Leave room for the shared board/sidebar minimum widths and window margins.
-    setMinimumSize(1120, 760);
-
-    tabs_ = new QTabWidget(this);
-    tabs_->setTabsClosable(true);
-    tabs_->setMovable(true);
-    tabs_->setDocumentMode(true);
-    tabs_->tabBar()->setExpanding(false);
-    tabs_->setStyleSheet(QStringLiteral(R"(
-        QTabWidget { background:#0f141b; }
-        QTabWidget::pane { border:0; border-top:1px solid #303946; background:#0f141b; }
-        QTabBar { border:0; }
-        QTabBar::tab {
-            background:#161d27; color:#9aa4b2;
-            border:1px solid #303946; border-bottom:0;
-            padding:6px 12px; margin:0 3px 0 0; min-height:28px; min-width:84px;
-        }
-        QTabBar::tab:selected { background:#1a212c; color:#e6eaf0; border-bottom:2px solid #3da35d; }
-        QTabBar::tab:hover:!selected { background: #28313d; }
-        QWidget#tabActions { background:#0d1117; }
-        QWidget#tabActions QPushButton {
-            background:#161b22; color:#c9d1d9; border:1px solid #30363d;
-            border-radius:5px; padding:5px 10px; min-height:22px; font-weight:600;
-        }
-        QWidget#tabActions QPushButton:hover { background:#212b36; border-color:#485563; }
-        QTabBar::close-button { background:transparent; border-radius:4px; }
-        QTabBar::close-button:hover { background:#6e3038; }
-    )"));
+    resize(1440, 920);
+    setMinimumSize(1120, 720);
+    setStyleSheet(QStringLiteral("QMainWindow,QWidget#centralwidget{background:#0f141b;color:#e6eaf0;}"));
 
     auto* central = new QWidget(this);
-    auto* layout = new QVBoxLayout(central);
     central->setObjectName(QStringLiteral("centralwidget"));
-    central->setStyleSheet(QStringLiteral("background:#0f141b;"));
-    layout->setContentsMargins(24, 8, 24, 16);
-    layout->addWidget(tabs_);
+    auto* root = new QHBoxLayout(central);
+    root->setContentsMargins(0,0,0,0);
+    root->setSpacing(0);
+
+    auto* navigation = new QFrame(central);
+    navigation->setFixedWidth(208);
+    navigation->setStyleSheet(QStringLiteral("QFrame{background:#111821;border-right:1px solid #303946;}"));
+    auto* nav = new QVBoxLayout(navigation);
+    nav->setContentsMargins(14,18,14,16);
+    nav->setSpacing(7);
+    auto* brand = new QLabel(QStringLiteral("♞  ChessLab"),navigation);
+    brand->setStyleSheet(QStringLiteral("font-size:17pt;font-weight:750;color:#f0f3f6;padding:4px 2px 18px;"));
+    nav->addWidget(brand);
+
+    const QStringList labels = {QStringLiteral("Analysis"),QStringLiteral("Engine Match"),
+        QStringLiteral("Engines"),QStringLiteral("Databases"),QStringLiteral("Settings")};
+    const QStringList icons = {QStringLiteral("◫"),QStringLiteral("⚔"),QStringLiteral("⚙"),
+        QStringLiteral("▤"),QStringLiteral("☷")};
+    for(int i=0;i<5;++i) {
+        auto* button=new QPushButton(icons[i]+QStringLiteral("    ")+labels[i],navigation);
+        button->setCheckable(true);
+        button->setFixedHeight(42);
+        button->setStyleSheet(QStringLiteral(
+            "QPushButton{text-align:left;padding:0 12px;background:transparent;border:0;border-radius:6px;color:#aeb8c5;font-size:10pt;}"
+            "QPushButton:hover{background:#202a36;color:#fff;}"
+            "QPushButton:checked{background:#24352b;color:#eaffef;border-left:3px solid #55a36a;font-weight:650;}"));
+        navButtons_[i]=button;
+        nav->addWidget(button);
+        connect(button,&QPushButton::clicked,this,[this,i]{navigate(i);});
+    }
+    nav->addStretch(1);
+    auto* footer=new QLabel(QStringLiteral("CHESSLAB  ·  0.1.0"),navigation);
+    footer->setStyleSheet(QStringLiteral("color:#657181;font-size:8pt;padding:4px;"));
+    nav->addWidget(footer);
+
+    pages_=new QStackedWidget(central);
+    pages_->addWidget(new AnalysisSessionWidget(&registry_,pages_));
+    pages_->addWidget(new MatchSessionWidget(&registry_,pages_));
+    pages_->addWidget(new EngineLibraryWidget(&registry_,pages_));
+
+    const auto makePlaceholder=[this](const QString& headingText,const QString& detail) {
+        auto* page=new QWidget(pages_);
+        auto* layout=new QVBoxLayout(page);
+        layout->setContentsMargins(32,28,32,28);
+        auto* heading=new QLabel(headingText,page);
+        heading->setStyleSheet(QStringLiteral("font-size:22pt;font-weight:700;"));
+        auto* description=new QLabel(detail,page);
+        description->setWordWrap(true);
+        description->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:10pt;"));
+        layout->addWidget(heading);
+        layout->addWidget(description);
+        layout->addStretch(1);
+        return page;
+    };
+    pages_->addWidget(makePlaceholder(QStringLiteral("Databases"),
+        QStringLiteral("PGN database management will live here. Import, browse, search and organize chess games.")));
+    pages_->addWidget(makePlaceholder(QStringLiteral("Settings"),
+        QStringLiteral("Application-wide preferences will live here, including board appearance and default engine behaviour.")));
+
+    root->addWidget(navigation);
+    root->addWidget(pages_,1);
     setCentralWidget(central);
-
-    auto* actions = new QWidget(tabs_);
-    actions->setObjectName(QStringLiteral("tabActions"));
-    auto* actionLayout = new QHBoxLayout(actions);
-    actionLayout->setContentsMargins(0, 0, 0, 0);
-    actionLayout->setSpacing(8);
-    actions->setFixedHeight(36);
-    auto* newAnalysis = new QPushButton(QStringLiteral("+ Analysis"), actions);
-    auto* newMatch = new QPushButton(QStringLiteral("+ Match"), actions);
-    newAnalysis->setFixedHeight(30);
-    newMatch->setFixedHeight(30);
-    actionLayout->addWidget(newAnalysis);
-    actionLayout->addWidget(newMatch);
-    tabs_->setCornerWidget(actions, Qt::TopRightCorner);
-
-    connect(newAnalysis, &QPushButton::clicked, this, &MainWindow::addAnalysisTab);
-    connect(newMatch, &QPushButton::clicked, this, &MainWindow::addMatchTab);
-    connect(tabs_, &QTabWidget::tabCloseRequested, this, [this](int index) {
-        auto* page = tabs_->widget(index);
-        tabs_->removeTab(index);
-        page->deleteLater();
-        if (tabs_->count() == 0) addMatchTab();
-    });
-
-    addMatchTab();
+    navigate(0);
 }
 
-void MainWindow::addMatchTab()
+void MainWindow::navigate(int page)
 {
-    auto* session = new MatchSessionWidget(tabs_);
-    ++matchNumber_;
-    const int index = tabs_->addTab(session,
-        QStringLiteral("Match %1").arg(matchNumber_));
-    tabs_->setCurrentIndex(index);
+    currentPage_=page;
+    pages_->setCurrentIndex(page);
+    refreshNavigation();
 }
 
-void MainWindow::addAnalysisTab()
+void MainWindow::refreshNavigation()
 {
-    auto* page = new AnalysisSessionWidget(tabs_);
-
-    ++analysisNumber_;
-    const int index = tabs_->addTab(page,
-        QStringLiteral("Analysis %1").arg(analysisNumber_));
-    tabs_->setCurrentIndex(index);
+    for(int i=0;i<5;++i) navButtons_[i]->setChecked(i==currentPage_);
 }
 
 } // namespace chesslab::ui
