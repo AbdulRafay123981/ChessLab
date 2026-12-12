@@ -62,6 +62,7 @@ public:
     // UCI coordinate moves. Chess960 castling uses king-to-rook notation.
     [[nodiscard]] std::vector<std::string> legalMovesUci() const;
     [[nodiscard]] bool isLegalUci(std::string_view move) const;
+    [[nodiscard]] std::string sanUci(std::string_view move) const;
     bool playUci(std::string_view move);
 
     [[nodiscard]] bool whiteToMove() const noexcept;

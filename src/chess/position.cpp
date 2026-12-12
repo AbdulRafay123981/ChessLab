@@ -162,6 +162,15 @@ bool Position::isLegalUci(std::string_view move) const
     return impl_->board.isLegal(parsed);
 }
 
+std::string Position::sanUci(std::string_view move) const
+{
+    if (move.size() != 4 && move.size() != 5) return {};
+    const auto parsed = ::chess::uci::uciToMove(impl_->board, move);
+    if (!parsed.from().is_valid() || !parsed.to().is_valid()
+        || !impl_->board.isLegal(parsed)) return {};
+    return ::chess::san::moveToSan(impl_->board, parsed);
+}
+
 bool Position::playUci(std::string_view move)
 {
     if (move.size() != 4 && move.size() != 5) {

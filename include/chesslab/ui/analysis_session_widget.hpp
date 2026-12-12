@@ -66,6 +66,7 @@ private:
     std::string lastMoveUci_;
     std::vector<chess::Position> positionHistory_;
     std::vector<std::string> moveHistory_;
+    std::vector<std::string> sanHistory_;
     int historyIndex_ = 0;
 };
 

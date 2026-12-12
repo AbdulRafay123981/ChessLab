@@ -265,6 +265,7 @@ void AnalysisSessionWidget::loadPosition()
     position_ = candidate;
     positionHistory_.clear();
     moveHistory_.clear();
+    sanHistory_.clear();
     positionHistory_.push_back(position_);
     historyIndex_ = 0;
     refreshHistoryControls();
@@ -436,12 +437,15 @@ void AnalysisSessionWidget::handleBoardMoveRequested(int fromFile, int fromRank,
     std::string chosen = candidates.front();
     for (const auto& move : candidates)
         if (move.size() == 5 && move.back() == 'q') chosen = move;
-    if (!position_.playUci(chosen)) return;
+    const std::string san = position_.sanUci(chosen);
+    if (san.empty() || !position_.playUci(chosen)) return;
     if (historyIndex_ + 1 < static_cast<int>(positionHistory_.size())) {
         positionHistory_.resize(static_cast<std::size_t>(historyIndex_ + 1));
         moveHistory_.resize(static_cast<std::size_t>(historyIndex_));
+        sanHistory_.resize(static_cast<std::size_t>(historyIndex_));
     }
     moveHistory_.push_back(chosen);
+    sanHistory_.push_back(san);
     positionHistory_.push_back(position_);
     historyIndex_ = static_cast<int>(positionHistory_.size()) - 1;
     refreshHistoryControls();
@@ -501,7 +505,7 @@ void AnalysisSessionWidget::refreshHistoryControls()
     for (std::size_t i = 0; i < moveHistory_.size(); ++i) {
         const QString prefix = (i % 2 == 0) ? QStringLiteral("%1. ").arg(i / 2 + 1)
                                              : QStringLiteral("%1... ").arg(i / 2 + 1);
-        moveList_->addItem(prefix + QString::fromStdString(moveHistory_[i]));
+        moveList_->addItem(prefix + QString::fromStdString(sanHistory_[i]));
     }
     moveList_->setCurrentRow(historyIndex_ - 1);
     moveList_->blockSignals(false);
