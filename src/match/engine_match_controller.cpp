@@ -444,11 +444,19 @@ void EngineMatchController::finish(
         return;
     }
 
+    // Publish the terminal state before talking to child processes. QProcess
+    // may emit errorOccurred synchronously when stop/quit targets a process
+    // that has already exited; callbacks must see a terminal state and not
+    // recursively enter fail()/finish().
+    result_ = MatchResult{outcome, reason, position_.fen(), moves_};
+    state_ = MatchState::Finished;
     clockTimer_->stop();
     clock_.stop();
-    if (searchingSide_) {
-        engines_[index(*searchingSide_)]->stopSearch();
-        searchingSide_.reset();
+
+    const auto activeSide = searchingSide_;
+    searchingSide_.reset();
+    if (activeSide) {
+        engines_[index(*activeSide)]->stopSearch();
     }
     for (auto* engine : engines_) {
         if (engine->isRunning()) {
@@ -456,8 +464,6 @@ void EngineMatchController::finish(
         }
     }
 
-    result_ = MatchResult{outcome, reason, position_.fen(), moves_};
-    state_ = MatchState::Finished;
     emit stateChanged(state_);
     emit matchFinished(*result_);
 }
@@ -483,6 +489,9 @@ void EngineMatchController::fail(const QString& message,
         return;
     }
 
+    // As above, make callbacks harmless before stopping child processes.
+    errorString_ = message;
+    state_ = MatchState::Error;
     clockTimer_->stop();
     clock_.stop();
     for (auto* engine : engines_) {
@@ -492,10 +501,7 @@ void EngineMatchController::fail(const QString& message,
         }
     }
 
-    errorString_ = message;
-    state_ = MatchState::Error;
     emit stateChanged(state_);
     emit errorOccurred(errorString_);
 }
-
 } // namespace chesslab::match
