@@ -168,7 +168,7 @@ std::string Position::sanUci(std::string_view move) const
     const auto parsed = ::chess::uci::uciToMove(impl_->board, move);
     if (!parsed.from().is_valid() || !parsed.to().is_valid()
         || !impl_->board.isLegal(parsed)) return {};
-    return ::chess::san::moveToSan(impl_->board, parsed);
+    return ::chess::uci::moveToSan(impl_->board, parsed);
 }
 
 bool Position::playUci(std::string_view move)
