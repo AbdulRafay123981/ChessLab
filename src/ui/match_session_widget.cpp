@@ -211,7 +211,7 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     addTelemetry(QStringLiteral("BLACK"),blackInfoLabel_);
     sideLayout->addWidget(telemetry);
 
-    auto* moves=new QGroupBox(QStringLiteral("Move list  ·  UCI"),sidebar);
+    auto* moves=new QGroupBox(QStringLiteral("Move list"),sidebar);
     auto* movesLayout=new QVBoxLayout(moves); movesLayout->setContentsMargins(8,13,8,8);
     moveTable_=new QTableWidget(0,3,moves);
     moveTable_->setHorizontalHeaderLabels({QStringLiteral("#"),QStringLiteral("White"),QStringLiteral("Black")});

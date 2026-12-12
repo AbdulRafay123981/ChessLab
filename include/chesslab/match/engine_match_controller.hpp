@@ -90,7 +90,7 @@ signals:
     void stateChanged(chesslab::match::MatchState state);
     void engineInfoUpdated(chesslab::match::Side side,
                            const chesslab::uci::EngineInfo& info);
-    void movePlayed(chesslab::match::Side side, const QString& uciMove);
+    void movePlayed(chesslab::match::Side side, const QString& sanMove);
     void matchFinished(const chesslab::match::MatchResult& result);
     void errorOccurred(const QString& message);
 

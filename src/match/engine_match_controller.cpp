@@ -384,14 +384,18 @@ void EngineMatchController::handleBestMove(
         return;
     }
 
-    if (!position_.playUci(bestMove.move)) {
-        fail(QStringLiteral("The engine move could not be applied to the position."),
+    // Keep UCI internally for engine communication, but expose SAN to the UI.
+    // SAN must be calculated before applying the move, against the position
+    // from which the move is played.
+    const std::string sanMove = position_.sanUci(bestMove.move);
+    if (sanMove.empty() || !position_.playUci(bestMove.move)) {
+        fail(QStringLiteral("The engine move could not be converted or applied."),
              MatchEndReason::IllegalMove, side);
         return;
     }
 
     moves_.push_back(bestMove.move);
-    emit movePlayed(side, QString::fromStdString(bestMove.move));
+    emit movePlayed(side, QString::fromStdString(sanMove));
     searchingSide_.reset();
 
     const auto status = position_.gameStatus();
