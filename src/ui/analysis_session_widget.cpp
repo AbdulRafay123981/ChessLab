@@ -423,6 +423,10 @@ void AnalysisSessionWidget::refreshLegalMoveHints()
             if (!destinations.contains(destination)) destinations.push_back(destination);
         }
     }
+    if (destinations.isEmpty()) {
+        selectedSquare_ = -1;
+        boardWidget_->setSelectedSquare(-1, -1);
+    }
     boardWidget_->setLegalMoveSquares(destinations);
 }
 
