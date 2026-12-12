@@ -1,5 +1,6 @@
 #include "chesslab/ui/analysis_session_widget.hpp"
 #include "chesslab/ui/board_stage_widget.hpp"
+#include "chesslab/ui/chess_board_widget.hpp"
 #include "chesslab/ui/workspace_layout.hpp"
 #include "chesslab/ui/workspace_style.hpp"
 
