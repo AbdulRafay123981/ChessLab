@@ -1,5 +1,5 @@
 #include "chesslab/ui/analysis_session_widget.hpp"
-#include "chesslab/ui/chess_board_widget.hpp"
+#include "chesslab/ui/board_stage_widget.hpp"
 #include "chesslab/ui/workspace_layout.hpp"
 #include "chesslab/ui/workspace_style.hpp"
 
@@ -28,37 +28,6 @@
 
 namespace chesslab::ui {
 namespace {
-
-class AnalysisBoardHost final : public QWidget
-{
-public:
-    explicit AnalysisBoardHost(QWidget* parent = nullptr)
-        : QWidget(parent), surface_(new QWidget(this))
-    {
-        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-        setMinimumSize(0, 0);
-    }
-
-    QWidget* surface() const { return surface_; }
-    void setFenCard(QWidget* card) { fenCard_ = card; }
-
-protected:
-    void resizeEvent(QResizeEvent* event) override
-    {
-        QWidget::resizeEvent(event);
-        const QSize area = event->size();
-        constexpr int fenHeight = 52;
-        constexpr int gap = 8;
-        const int side = std::min(area.width(), std::max(0, area.height() - fenHeight - gap));
-        const int x = (area.width() - side) / 2;
-        surface_->setGeometry(x, 0, side, side);
-        if (fenCard_) fenCard_->setGeometry(x, side + gap, side, fenHeight);
-    }
-
-private:
-    QWidget* surface_;
-    QWidget* fenCard_ = nullptr;
-};
 
 QString analysisScore(const uci::EngineInfo& info)
 {
@@ -99,15 +68,12 @@ AnalysisSessionWidget::AnalysisSessionWidget(QWidget* parent)
     auto* boardLayoutColumn = workspace->boardColumnLayout();
     boardLayoutColumn->setSpacing(8);
 
-    auto* boardHost = new AnalysisBoardHost(boardColumn);
-    boardWidget_ = new ChessBoardWidget(boardHost->surface());
-    auto* boardSurfaceLayout = new QVBoxLayout(boardHost->surface());
-    boardSurfaceLayout->setContentsMargins(0,0,0,0);
-    boardSurfaceLayout->addWidget(boardWidget_);
+    auto* boardHost = new BoardStageWidget(boardColumn);
+    boardWidget_ = boardHost->board();
     boardLayoutColumn->addWidget(boardHost,1);
 
     auto* fenCard=new QFrame(boardHost);
-    boardHost->setFenCard(fenCard);
+    boardHost->setBottomPanel(fenCard,52,8);
     fenCard->setFixedHeight(52);
     fenCard->setObjectName(QStringLiteral("analysisCard"));
     auto* fenRow=new QHBoxLayout(fenCard);

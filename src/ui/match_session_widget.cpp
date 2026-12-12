@@ -1,5 +1,5 @@
 #include "chesslab/ui/match_session_widget.hpp"
-#include "chesslab/ui/chess_board_widget.hpp"
+#include "chesslab/ui/board_stage_widget.hpp"
 #include "chesslab/ui/workspace_layout.hpp"
 #include "chesslab/ui/workspace_style.hpp"
 
@@ -35,50 +35,6 @@
 
 namespace chesslab::ui {
 namespace {
-
-class BoardWorkspace final : public QWidget
-{
-public:
-    explicit BoardWorkspace(QWidget* parent = nullptr)
-        : QWidget(parent), surface_(new ChessBoardWidget(this))
-    {
-        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-        setMinimumSize(0, 0);
-    }
-
-    ChessBoardWidget* boardSurface() const { return static_cast<ChessBoardWidget*>(surface_); }
-
-    void setPlayerStrips(QWidget* top, QWidget* bottom)
-    {
-        topStrip_ = top;
-        bottomStrip_ = bottom;
-    }
-
-protected:
-    void resizeEvent(QResizeEvent* event) override
-    {
-        QWidget::resizeEvent(event);
-        constexpr int stripHeight = 36;
-        constexpr int stripGap = 4;
-        const QSize area = event->size();
-        const int side = std::max(0, std::min(area.width(),
-            area.height() - 2 * (stripHeight + stripGap)));
-        const int totalHeight = side + 2 * stripHeight + 2 * stripGap;
-        const int x = (area.width() - side) / 2;
-        const int y = (area.height() - totalHeight) / 2;
-        if (topStrip_) topStrip_->setGeometry(x, y, side, stripHeight);
-        surface_->setGeometry(x, y + stripHeight + stripGap, side, side);
-        if (bottomStrip_) {
-            bottomStrip_->setGeometry(x, y + stripHeight + stripGap
-                + side + stripGap, side, stripHeight);
-        }
-    }
-
-private:
-    QWidget* surface_;
-    QWidget* topStrip_ = nullptr;
-    QWidget* bottomStrip_ = nullptr;
-};
 
 QString scoreText(const uci::EngineInfo& info)
 {
@@ -128,7 +84,7 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     auto* boardColumn = workspace->boardColumn();
     auto* boardColumnLayout = workspace->boardColumnLayout();
     boardColumnLayout->setSpacing(4);
-    auto* boardHost = new BoardWorkspace(boardColumn);
+    auto* boardHost = new BoardStageWidget(boardColumn);
     auto makePlayerStrip = [boardHost](const QString& side, QLabel*& nameLabel,
                                       QLabel*& clockLabel, QFrame*& frame) {
         frame = new QFrame(boardHost);
@@ -152,8 +108,9 @@ MatchSessionWidget::MatchSessionWidget(QWidget* parent)
     makePlayerStrip(QStringLiteral("BLACK"),blackPlayerNameLabel_,blackClockLabel_,blackStrip);
     makePlayerStrip(QStringLiteral("WHITE"),whitePlayerNameLabel_,whiteClockLabel_,whiteStrip);
     blackPlayerStrip_=blackStrip; whitePlayerStrip_=whiteStrip;
-    boardHost->setPlayerStrips(blackStrip,whiteStrip);
-    boardWidget_ = static_cast<ChessBoardWidget*>(boardHost->boardSurface());
+    boardHost->setTopPanel(blackStrip,36,4);
+    boardHost->setBottomPanel(whiteStrip,36,4);
+    boardWidget_ = boardHost->board();
     boardColumnLayout->addWidget(boardHost,1);
 
     auto* sidebar = workspace->sidebar();
