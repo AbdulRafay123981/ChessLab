@@ -16,6 +16,7 @@
 #include <QVBoxLayout>
 
 #include <string_view>
+#include <vector>
 
 namespace chesslab::ui {
 
@@ -131,6 +132,24 @@ void DatabaseWidget::importPgn()
     if (source.isEmpty())
         return;
 
+    QFile input(source);
+    if (!input.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                             QStringLiteral("Could not read the selected PGN file."));
+        return;
+    }
+    const QByteArray sourceBytes = input.readAll();
+    input.close();
+    const auto validation = games::PgnCodec::parseMany(std::string_view(
+        sourceBytes.constData(), static_cast<std::size_t>(sourceBytes.size())));
+    if (!validation) {
+        QMessageBox::warning(this, QStringLiteral("Invalid PGN"),
+            QStringLiteral("%1\nAt character %2.")
+                .arg(QString::fromStdString(validation.error))
+                .arg(validation.errorOffset));
+        return;
+    }
+
     QDir directory;
     if (!directory.mkpath(libraryDirectory())) {
         QMessageBox::warning(this, QStringLiteral("Saved Games"),
@@ -169,7 +188,25 @@ void DatabaseWidget::openSelected()
     const auto* item = gamesList_->currentItem();
     if (!item)
         return;
-    emit openGameRequested(item->data(Qt::UserRole).toString());
+    const QString path = item->data(Qt::UserRole).toString();
+    const int gameIndex = item->data(Qt::UserRole + 1).toInt();
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                             QStringLiteral("Could not open the selected PGN file."));
+        return;
+    }
+    const QByteArray bytes = file.readAll();
+    auto collection = games::PgnCodec::parseMany(std::string_view(
+        bytes.constData(), static_cast<std::size_t>(bytes.size())));
+    if (!collection || gameIndex < 0
+        || static_cast<std::size_t>(gameIndex) >= collection.records.size()) {
+        QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                             QStringLiteral("The selected game could not be parsed."));
+        return;
+    }
+    emit openGameRequested(QString::fromStdString(
+        games::PgnCodec::write(*collection.records[static_cast<std::size_t>(gameIndex)])));
 }
 
 void DatabaseWidget::deleteSelected()
@@ -178,16 +215,64 @@ void DatabaseWidget::deleteSelected()
     if (!item)
         return;
     const QString path = item->data(Qt::UserRole).toString();
+    const int gameIndex = item->data(Qt::UserRole + 1).toInt();
+    const QString targetName = gameIndex >= 0
+        ? QStringLiteral("this game from the collection")
+        : QStringLiteral("the invalid PGN file");
     const auto answer = QMessageBox::question(
         this, QStringLiteral("Delete saved game"),
-        QStringLiteral("Remove '%1' from the ChessLab library?")
-            .arg(QFileInfo(path).fileName()));
+        QStringLiteral("Remove %1 '%2' from the ChessLab library?")
+            .arg(targetName, QFileInfo(path).fileName()));
     if (answer != QMessageBox::Yes)
         return;
-    if (!QFile::remove(path)) {
-        QMessageBox::warning(this, QStringLiteral("Saved Games"),
-                             QStringLiteral("The selected file could not be deleted."));
+
+    if (gameIndex < 0) {
+        if (!QFile::remove(path)) {
+            QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                                 QStringLiteral("The selected file could not be deleted."));
+            return;
+        }
+        refreshGames();
         return;
+    }
+
+    QFile input(path);
+    if (!input.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                             QStringLiteral("Could not read the selected collection."));
+        return;
+    }
+    const QByteArray bytes = input.readAll();
+    input.close();
+    auto collection = games::PgnCodec::parseMany(std::string_view(
+        bytes.constData(), static_cast<std::size_t>(bytes.size())));
+    if (!collection || static_cast<std::size_t>(gameIndex) >= collection.records.size()) {
+        QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                             QStringLiteral("The selected game could not be found."));
+        return;
+    }
+    if (collection.records.size() == 1) {
+        if (!QFile::remove(path)) {
+            QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                                 QStringLiteral("The selected file could not be deleted."));
+            return;
+        }
+    } else {
+        std::vector<const games::GameRecord*> remaining;
+        remaining.reserve(collection.records.size() - 1);
+        for (std::size_t i = 0; i < collection.records.size(); ++i) {
+            if (i != static_cast<std::size_t>(gameIndex))
+                remaining.push_back(collection.records[i].get());
+        }
+        const QByteArray updated = QByteArray::fromStdString(
+            games::PgnCodec::writeMany(remaining));
+        QSaveFile output(path);
+        if (!output.open(QIODevice::WriteOnly | QIODevice::Text)
+            || output.write(updated) != updated.size() || !output.commit()) {
+            QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                                 QStringLiteral("The collection could not be updated."));
+            return;
+        }
     }
     refreshGames();
 }
@@ -196,47 +281,54 @@ void DatabaseWidget::refreshGames()
 {
     gamesList_->clear();
     QDir directory(libraryDirectory());
-    if (!directory.exists()) {
+    if (!directory.exists())
         directory.mkpath(QStringLiteral("."));
-    }
     const auto files = directory.entryInfoList(
         {QStringLiteral("*.pgn")}, QDir::Files, QDir::Name);
     for (const auto& fileInfo : files) {
-        QString description = fileInfo.fileName();
         QFile file(fileInfo.absoluteFilePath());
-        if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            const QByteArray bytes = file.readAll();
-            auto parsed = games::PgnCodec::parse(std::string_view(
-                bytes.constData(), static_cast<std::size_t>(bytes.size())));
-            if (parsed) {
-                const auto& tags = parsed.record->tags();
-                const auto tag = [&tags](const char* name) {
-                    const auto it = tags.find(name);
-                    return it == tags.end() ? QString() : QString::fromStdString(it->second);
-                };
-                const QString white = tag("White").isEmpty()
-                    ? QStringLiteral("White") : tag("White");
-                const QString black = tag("Black").isEmpty()
-                    ? QStringLiteral("Black") : tag("Black");
-                QString details = QStringLiteral("%1 vs %2").arg(white, black);
-                if (!tag("Event").isEmpty())
-                    details += QStringLiteral("  ·  ") + tag("Event");
-                if (!tag("Date").isEmpty())
-                    details += QStringLiteral("  ·  ") + tag("Date");
-                details += QStringLiteral("  ·  %1  ·  %2 plies")
-                    .arg(QString::fromStdString(parsed.record->result()))
-                    .arg(parsed.record->mainline().size());
-                description = details;
-            } else {
-                description += QStringLiteral("  ·  Could not parse PGN");
-            }
+        if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            auto* item = new QListWidgetItem(
+                fileInfo.fileName() + QStringLiteral("  ·  Could not read file"), gamesList_);
+            item->setData(Qt::UserRole, fileInfo.absoluteFilePath());
+            item->setData(Qt::UserRole + 1, -1);
+            continue;
         }
-        auto* item = new QListWidgetItem(description, gamesList_);
-        item->setData(Qt::UserRole, fileInfo.absoluteFilePath());
-        item->setToolTip(fileInfo.absoluteFilePath());
+        const QByteArray bytes = file.readAll();
+        auto collection = games::PgnCodec::parseMany(std::string_view(
+            bytes.constData(), static_cast<std::size_t>(bytes.size())));
+        if (!collection) {
+            auto* item = new QListWidgetItem(
+                fileInfo.fileName() + QStringLiteral("  ·  Invalid PGN"), gamesList_);
+            item->setData(Qt::UserRole, fileInfo.absoluteFilePath());
+            item->setData(Qt::UserRole + 1, -1);
+            continue;
+        }
+        for (std::size_t i = 0; i < collection.records.size(); ++i) {
+            const auto& record = *collection.records[i];
+            const auto& tags = record.tags();
+            const auto tag = [&tags](const char* name) {
+                const auto it = tags.find(name);
+                return it == tags.end() ? QString() : QString::fromStdString(it->second);
+            };
+            const QString white = tag("White").isEmpty() ? QStringLiteral("White") : tag("White");
+            const QString black = tag("Black").isEmpty() ? QStringLiteral("Black") : tag("Black");
+            QString description = QStringLiteral("%1  ·  %2 vs %3")
+                .arg(fileInfo.fileName(), white, black);
+            if (!tag("Event").isEmpty())
+                description += QStringLiteral("  ·  ") + tag("Event");
+            if (!tag("Date").isEmpty())
+                description += QStringLiteral("  ·  ") + tag("Date");
+            description += QStringLiteral("  ·  %1  ·  %2 plies")
+                .arg(QString::fromStdString(record.result()))
+                .arg(record.mainline().size());
+            auto* item = new QListWidgetItem(description, gamesList_);
+            item->setData(Qt::UserRole, fileInfo.absoluteFilePath());
+            item->setData(Qt::UserRole + 1, static_cast<int>(i));
+            item->setToolTip(fileInfo.absoluteFilePath());
+        }
     }
     openButton_->setEnabled(false);
     deleteButton_->setEnabled(false);
 }
-
 } // namespace chesslab::ui

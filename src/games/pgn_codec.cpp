@@ -486,6 +486,67 @@ PgnParseResult PgnCodec::parse(std::string_view pgn)
     return Parser(std::move(record), std::move(tokens)).run();
 }
 
+PgnCollectionParseResult PgnCodec::parseMany(std::string_view pgn)
+{
+    PgnCollectionParseResult collection;
+    std::size_t gameStart = 0;
+
+    const auto endsWithResult = [](std::string_view text) {
+        const auto tokens = tokenize(text);
+        for (auto it = tokens.rbegin(); it != tokens.rend(); ++it) {
+            if (it->kind != TokenKind::Atom)
+                continue;
+            std::string atom = it->text;
+            stripMoveNumber(atom);
+            return isResult(atom);
+        }
+        return false;
+    };
+
+    const auto appendGame = [&](std::size_t end) -> bool {
+        const auto chunk = pgn.substr(gameStart, end - gameStart);
+        if (trim(std::string(chunk)).empty())
+            return true;
+        auto parsed = parse(chunk);
+        if (!parsed) {
+            collection.error = std::move(parsed.error);
+            collection.errorOffset = gameStart + parsed.errorOffset;
+            return false;
+        }
+        collection.records.push_back(std::move(parsed.record));
+        return true;
+    };
+
+    std::size_t lineStart = 0;
+    while (lineStart < pgn.size()) {
+        std::size_t lineEnd = pgn.find('\n', lineStart);
+        if (lineEnd == std::string_view::npos)
+            lineEnd = pgn.size();
+        const auto line = pgn.substr(lineStart, lineEnd - lineStart);
+        const auto first = line.find_first_not_of(" \t\r");
+        const bool startsTag = first != std::string_view::npos && line[first] == '[';
+        if (startsTag && lineStart > gameStart
+            && endsWithResult(pgn.substr(gameStart, lineStart - gameStart))) {
+            if (!appendGame(lineStart)) {
+                collection.records.clear();
+                return collection;
+            }
+            gameStart = lineStart;
+        }
+        lineStart = lineEnd + (lineEnd < pgn.size() ? 1 : 0);
+    }
+
+    if (!appendGame(pgn.size())) {
+        collection.records.clear();
+        return collection;
+    }
+    if (collection.records.empty()) {
+        collection.error = "No PGN games were found.";
+        collection.errorOffset = 0;
+    }
+    return collection;
+}
+
 std::string PgnCodec::write(const GameRecord& record)
 {
     std::map<std::string, std::string> tags = record.tags();
@@ -506,6 +567,21 @@ std::string PgnCodec::write(const GameRecord& record)
     appendComment(out, record.root());
     writeLine(out, record.root().mainlineChild, record.variant());
     out << record.result();
+    return out.str();
+}
+
+std::string PgnCodec::writeMany(const std::vector<const GameRecord*>& records)
+{
+    std::ostringstream out;
+    bool first = true;
+    for (const auto* record : records) {
+        if (!record)
+            continue;
+        if (!first)
+            out << "\n\n";
+        out << write(*record);
+        first = false;
+    }
     return out.str();
 }
 

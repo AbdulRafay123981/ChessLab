@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -88,6 +89,34 @@ int main()
                 != std::string::npos,
             "write Chess960 variant tag");
 
+    const std::string collectionText =
+        "[Event \"First game\"]\n[White \"Alpha\"]\n[Black \"Beta\"]\n[Result \"1-0\"]\n\n"
+        "1. e4 e5 2. Nf3 1-0\n\n"
+        "[Event \"Second game\"]\n[White \"Gamma\"]\n[Black \"Delta\"]\n[Result \"0-1\"]\n\n"
+        "1. d4 d5 2. c4 e6 0-1\n";
+    auto collection = PgnCodec::parseMany(collectionText);
+    require(static_cast<bool>(collection), "parse a multi-game PGN collection");
+    require(collection.records.size() == 2, "find both games in a PGN collection");
+    require(collection.records[0]->tags().at("Event") == "First game",
+            "preserve first game's tags");
+    require(collection.records[1]->tags().at("Event") == "Second game",
+            "preserve second game's tags");
+    require(collection.records[0]->mainline().size() == 3
+                && collection.records[1]->mainline().size() == 4,
+            "keep each game's move tree independent");
+    const std::vector<const chesslab::games::GameRecord*> collectionRecords = {
+        collection.records[0].get(), collection.records[1].get()
+    };
+    const auto combined = PgnCodec::writeMany(collectionRecords);
+    auto combinedAgain = PgnCodec::parseMany(combined);
+    require(static_cast<bool>(combinedAgain) && combinedAgain.records.size() == 2,
+            "round-trip a multi-game PGN collection");
+    auto malformedCollection = PgnCodec::parseMany(
+        "[Event \"Good\"]\n\n1. e4 *\n\n[Event \"Bad\"]\n\n1. e5 *");
+    require(!malformedCollection && malformedCollection.records.empty(),
+            "reject a collection containing an invalid game atomically");
+    require(malformedCollection.errorOffset > 0,
+            "report the malformed game's collection offset");
     std::cout << "All PGN codec tests passed.\n";
     return 0;
 }

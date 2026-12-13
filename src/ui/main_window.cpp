@@ -122,8 +122,8 @@ MainWindow::MainWindow(QWidget* parent)
     databases_ = new DatabaseWidget(pages_);
     pages_->addWidget(databases_);
     connect(databases_, &DatabaseWidget::openGameRequested, this,
-            [this](const QString& path) {
-                if (analysis_->loadPgnFile(path))
+            [this](const QString& pgnText) {
+                if (analysis_->loadPgnText(pgnText))
                     navigate(0);
             });
     connect(matchWorkspace, &MatchSessionWidget::saveGameRequested, this,
@@ -170,7 +170,7 @@ void MainWindow::createMenus()
     auto* viewMenu = menuBar()->addMenu(QStringLiteral("&View"));
     const QStringList pageNames = {
         QStringLiteral("Analysis"), QStringLiteral("Engine Match"),
-        QStringLiteral("Engines"), QStringLiteral("Databases"),
+        QStringLiteral("Engines"), QStringLiteral("Saved Games"),
         QStringLiteral("Settings")
     };
     for (int i = 0; i < pageNames.size(); ++i) {
