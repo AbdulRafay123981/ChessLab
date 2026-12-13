@@ -368,7 +368,7 @@ void AnalysisSessionWidget::updateEngineIndicator()
         return;
     }
     pauseResumeButton_->setEnabled(true);
-    if (!engineError_.empty() && (!engine_ || !engine_->isRunning())) {
+    if (!engineError_.empty()) {
         engineName_->setText(QStringLiteral("Engine error"));
         statusLabel_->setText(QStringLiteral("Engine error: ") + QString::fromStdString(engineError_));
         pauseResumeButton_->setText(QStringLiteral("Start analysis"));
