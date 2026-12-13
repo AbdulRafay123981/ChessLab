@@ -464,6 +464,8 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     infoLayout->addStretch(1);
     workspaceTabs->addTab(infoPage, QStringLiteral("Info"));
 
+    // Keep the move score sheet visible beside the board, outside the Engines tabs.
+    sideLayout->addWidget(historyCard);
     sideLayout->addWidget(workspaceTabs, 1);
     connect(loadPositionButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::loadPosition);
     connect(importPgnButton_, &QPushButton::clicked,
