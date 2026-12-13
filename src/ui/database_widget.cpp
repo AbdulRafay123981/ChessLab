@@ -251,7 +251,7 @@ void DatabaseWidget::importPgn()
         sourceBytes.constData(), static_cast<std::size_t>(sourceBytes.size())));
     if (!validation) {
         QMessageBox::warning(this, QStringLiteral("Invalid PGN"),
-            QStringLiteral("%1\\nAt character %2.")
+            QStringLiteral("%1\nAt character %2.")
                 .arg(QString::fromStdString(validation.error))
                 .arg(validation.errorOffset));
         return;
