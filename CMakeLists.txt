@@ -45,6 +45,7 @@ target_include_directories(chesslab_match
 
 add_library(chesslab_games
     src/games/game_record.cpp
+    src/games/pgn_codec.cpp
 )
 target_include_directories(chesslab_games
     PUBLIC
@@ -214,6 +215,20 @@ if(BUILD_TESTING)
     endif()
 
     add_test(NAME chesslab_game_record_tests COMMAND chesslab_game_record_tests)
+
+    add_executable(chesslab_pgn_codec_tests
+        tests/games/pgn_codec_tests.cpp
+    )
+    target_link_libraries(chesslab_pgn_codec_tests
+        PRIVATE
+            chesslab_games
+    )
+    if(MSVC)
+        target_compile_options(chesslab_pgn_codec_tests PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(chesslab_pgn_codec_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME chesslab_pgn_codec_tests COMMAND chesslab_pgn_codec_tests)
 
     add_executable(chesslab_engine_registry_tests
         include/chesslab/engines/engine_registry.hpp
