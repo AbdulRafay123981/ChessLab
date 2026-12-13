@@ -3,10 +3,10 @@
 #include "chesslab/ui/engine_library_widget.hpp"
 #include "chesslab/ui/match_session_widget.hpp"
 #include "chesslab/ui/database_widget.hpp"
+#include "chesslab/ui/workspace_style.hpp"
 
 #include <QAction>
 #include <QCloseEvent>
-#include <QCoreApplication>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -27,18 +27,7 @@ MainWindow::MainWindow(QWidget* parent)
 {
     setWindowTitle(QStringLiteral("ChessLab"));
     setMinimumSize(1120, 720);
-    setStyleSheet(QStringLiteral(R"(
-        QMainWindow, QWidget#centralwidget { background: #17181B; color: #E8E6E1; }
-        QMenuBar { background: #1E2024; color: #E8E6E1; border-bottom: 1px solid #2E3238; padding: 3px 6px; }
-        QMenuBar::item { padding: 6px 10px; background: transparent; border-radius: 4px; }
-        QMenuBar::item:selected { background: #25282D; color: #ffffff; }
-        QMenu { background: #1E2024; color: #E8E6E1; border: 1px solid #3A3F47; padding: 5px; }
-        QMenu::item { padding: 7px 28px 7px 24px; border-radius: 4px; }
-        QMenu::item:selected { background: #30291f; }
-        QMenu::separator { height: 1px; background: #3A3F47; margin: 5px 8px; }
-        QStatusBar { background: #131416; color: #A6A29A; border-top: 1px solid #2E3238; }
-        QStatusBar::item { border: 0; }
-    )"));
+    setStyleSheet(applicationChromeStyleSheet());
 
     auto* central = new QWidget(this);
     central->setObjectName(QStringLiteral("centralwidget"));
@@ -49,15 +38,13 @@ MainWindow::MainWindow(QWidget* parent)
     auto* navigation = new QFrame(central);
     navigation->setObjectName(QStringLiteral("navigationRail"));
     navigation->setFixedWidth(208);
-    navigation->setStyleSheet(QStringLiteral(
-        "QFrame#navigationRail{background:#131416;border-right:1px solid #2E3238;}"));
+    navigation->setStyleSheet(navigationRailStyleSheet());
     auto* nav = new QVBoxLayout(navigation);
     nav->setContentsMargins(14, 18, 14, 16);
     nav->setSpacing(7);
 
     auto* brand = new QLabel(QStringLiteral("♞  ChessLab"), navigation);
-    brand->setStyleSheet(QStringLiteral(
-        "font-size:17pt;font-weight:750;color:#E8E6E1;padding:4px 2px 18px;"));
+    brand->setObjectName(QStringLiteral("navigationBrand"));
     nav->addWidget(brand);
 
     const QStringList labels = {
@@ -67,15 +54,10 @@ MainWindow::MainWindow(QWidget* parent)
     };
     for (int i = 0; i < 5; ++i) {
         auto* button = new QPushButton(labels[i], navigation);
+        button->setObjectName(QStringLiteral("navigationButton"));
         button->setCheckable(true);
         button->setFixedHeight(42);
         button->setIconSize(QSize(18, 18));
-        button->setStyleSheet(QStringLiteral(
-            "QPushButton{text-align:left;padding:0 12px;background:transparent;border:0;"
-            "border-radius:6px;color:#A6A29A;font-size:10pt;}"
-            "QPushButton:hover{background:#25282D;color:#fff;}"
-            "QPushButton:checked{background:#29251e;color:#f0e5cf;"
-            "border-left:3px solid #c9a25e;font-weight:650;}"));
         navButtons_[i] = button;
         nav->addWidget(button);
         connect(button, &QPushButton::clicked, this, [this, i] { navigate(i); });
@@ -83,7 +65,7 @@ MainWindow::MainWindow(QWidget* parent)
 
     nav->addStretch(1);
     auto* footer = new QLabel(QStringLiteral("CHESSLAB  ·  0.1.0"), navigation);
-    footer->setStyleSheet(QStringLiteral("color:#7C7972;font-size:8pt;padding:4px;"));
+    footer->setObjectName(QStringLiteral("navigationFooter"));
     nav->addWidget(footer);
 
     pages_ = new QStackedWidget(central);

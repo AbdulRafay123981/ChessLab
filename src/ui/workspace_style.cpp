@@ -2,6 +2,87 @@
 
 namespace chesslab::ui {
 
+QString applicationChromeStyleSheet()
+{
+    return QStringLiteral(R"(
+        QMainWindow, QWidget#centralwidget {
+            background: #17181B;
+            color: #E8E6E1;
+        }
+        QMenuBar {
+            background: #1E2024;
+            color: #E8E6E1;
+            border-bottom: 1px solid #2E3238;
+            padding: 3px 6px;
+        }
+        QMenuBar::item {
+            padding: 6px 10px;
+            background: transparent;
+            border-radius: 4px;
+        }
+        QMenuBar::item:selected { background: #25282D; color: #ffffff; }
+        QMenu {
+            background: #1E2024;
+            color: #E8E6E1;
+            border: 1px solid #3A3F47;
+            padding: 5px;
+        }
+        QMenu::item { padding: 7px 28px 7px 24px; border-radius: 4px; }
+        QMenu::item:selected { background: #30291f; }
+        QMenu::separator {
+            height: 1px;
+            background: #3A3F47;
+            margin: 5px 8px;
+        }
+        QStatusBar {
+            background: #131416;
+            color: #A6A29A;
+            border-top: 1px solid #2E3238;
+        }
+        QStatusBar::item { border: 0; }
+    )");
+}
+
+QString navigationRailStyleSheet()
+{
+    return QStringLiteral(R"(
+        QFrame#navigationRail {
+            background: #131416;
+            border-right: 1px solid #2E3238;
+        }
+        QLabel#navigationBrand {
+            font-size: 17pt;
+            font-weight: 750;
+            color: #E8E6E1;
+            padding: 4px 2px 18px;
+        }
+        QPushButton#navigationButton {
+            text-align: left;
+            padding: 0 12px;
+            background: transparent;
+            border: 0;
+            border-radius: 6px;
+            color: #A6A29A;
+            font-size: 10pt;
+        }
+        QPushButton#navigationButton:hover {
+            background: #25282D;
+            color: #E8E6E1;
+        }
+        QPushButton#navigationButton:checked {
+            background: #29251e;
+            color: #f0e5cf;
+            border-left: 3px solid #c9a25e;
+            font-weight: 650;
+        }
+        QLabel#navigationFooter {
+            color: #7C7972;
+            font-size: 8pt;
+            padding: 4px;
+        }
+    )");
+}
+
 QString workspaceStyleSheet()
 {
     return QStringLiteral(R"(
