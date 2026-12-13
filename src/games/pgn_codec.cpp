@@ -398,7 +398,7 @@ void appendNagAndComment(std::ostringstream& out, const GameNode& node)
 }
 
 void writeLine(std::ostringstream& out, const GameNode* first,
-               chess::Variant variant)
+               chess::Variant variant, bool emitInitialSiblings = true)
 {
     const GameNode* node = first;
     bool firstInLine = true;
@@ -419,12 +419,14 @@ void writeLine(std::ostringstream& out, const GameNode* first,
         out << node->sanMove;
         appendNagAndComment(out, *node);
 
-        for (const auto& sibling : node->parent->children) {
-            if (sibling.get() == node)
-                continue;
-            out << " (";
-            writeLine(out, sibling.get(), variant);
-            out << ")";
+        if (!firstInLine || emitInitialSiblings) {
+            for (const auto& sibling : node->parent->children) {
+                if (sibling.get() == node)
+                    continue;
+                out << " (";
+                writeLine(out, sibling.get(), variant, false);
+                out << ")";
+            }
         }
         out << ' ';
         node = node->mainlineChild;
