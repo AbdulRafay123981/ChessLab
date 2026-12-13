@@ -40,9 +40,9 @@ QJsonObject optionToJson(const uci::EngineOption& option)
     if (option.defaultValue)
         object.insert(QStringLiteral("default"), QString::fromStdString(*option.defaultValue));
     if (option.minimum)
-        object.insert(QStringLiteral("minimum"), static_cast<double>(*option.minimum));
+        object.insert(QStringLiteral("minimum"), QString::number(*option.minimum));
     if (option.maximum)
-        object.insert(QStringLiteral("maximum"), static_cast<double>(*option.maximum));
+        object.insert(QStringLiteral("maximum"), QString::number(*option.maximum));
     QJsonArray choices;
     for (const auto& choice : option.choices)
         choices.push_back(QString::fromStdString(choice));
@@ -57,10 +57,20 @@ uci::EngineOption optionFromJson(const QJsonObject& object)
     option.type = parseOptionType(object.value(QStringLiteral("type")).toString());
     if (object.contains(QStringLiteral("default")))
         option.defaultValue = object.value(QStringLiteral("default")).toString().toStdString();
-    if (object.contains(QStringLiteral("minimum")))
-        option.minimum = static_cast<std::int64_t>(object.value(QStringLiteral("minimum")).toDouble());
-    if (object.contains(QStringLiteral("maximum")))
-        option.maximum = static_cast<std::int64_t>(object.value(QStringLiteral("maximum")).toDouble());
+    const auto readBound = [&object](const QString& key) -> std::optional<std::int64_t> {
+        const auto value = object.value(key);
+        if (value.isString()) {
+            bool valid = false;
+            const auto parsed = value.toString().toLongLong(&valid);
+            if (valid) return static_cast<std::int64_t>(parsed);
+        } else if (value.isDouble()) {
+            // Accept numeric bounds written by the first development version.
+            return static_cast<std::int64_t>(value.toDouble());
+        }
+        return std::nullopt;
+    };
+    option.minimum = readBound(QStringLiteral("minimum"));
+    option.maximum = readBound(QStringLiteral("maximum"));
     for (const auto value : object.value(QStringLiteral("choices")).toArray())
         option.choices.push_back(value.toString().toStdString());
     return option;
