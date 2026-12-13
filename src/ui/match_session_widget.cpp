@@ -346,8 +346,16 @@ void MatchSessionWidget::startMatch()
     match::MatchConfig config;
     config.whiteEngine.program = whiteProfileCopy.program;
     config.whiteEngine.arguments = whiteProfileCopy.arguments;
+    for (auto it = whiteProfileCopy.configuredOptions.cbegin();
+         it != whiteProfileCopy.configuredOptions.cend(); ++it) {
+        config.whiteEngine.options.emplace(it.key().toStdString(), it.value().toStdString());
+    }
     config.blackEngine.program = blackProfileCopy.program;
     config.blackEngine.arguments = blackProfileCopy.arguments;
+    for (auto it = blackProfileCopy.configuredOptions.cbegin();
+         it != blackProfileCopy.configuredOptions.cend(); ++it) {
+        config.blackEngine.options.emplace(it.key().toStdString(), it.value().toStdString());
+    }
     config.timeControl = selectedTimeControl();
     config.variant = static_cast<chess::Variant>(variantBox_->currentData().toInt());
     if (config.variant == chess::Variant::Chess960) {
