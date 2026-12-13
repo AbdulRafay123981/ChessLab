@@ -59,9 +59,9 @@ EngineProcess::EngineProcess(QObject* parent)
             return;
         }
 
+        shutdown(0, 250);
         emit engineErrorOccurred(
             QStringLiteral("Timed out waiting for the engine's UCI handshake."));
-        shutdown(0, 250);
     });
 
     connect(process_, &QProcess::started, this, [this] {
