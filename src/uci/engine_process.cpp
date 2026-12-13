@@ -67,6 +67,15 @@ EngineProcess::EngineProcess(QObject* parent)
     connect(process_, &QProcess::started, this, [this] {
         outputBuffer_.clear();
         uciReady_ = false;
+
+        // shutdown() may be requested while QProcess is still Starting.
+        // In that case, do not begin a handshake or send stop before UCI is
+        // available; send quit once the child is actually running.
+        if (shuttingDown_) {
+            writeCommand(QStringLiteral("quit"));
+            return;
+        }
+
         writeCommand(QStringLiteral("uci"));
         if (handshakeTimeoutMs_ > 0) {
             handshakeTimer_->start(handshakeTimeoutMs_);
@@ -240,11 +249,13 @@ void EngineProcess::shutdown(int gracefulTimeoutMs, int terminateTimeoutMs)
     handshakeTimer_->stop();
     terminateTimeoutMs_ = std::max(0, terminateTimeoutMs);
 
-    // UCI engines should stop an active search before exiting. quit follows
-    // immediately; the timers provide bounded escalation for unresponsive
-    // processes without blocking the caller's event loop.
-    writeCommand(QStringLiteral("stop"));
-    writeCommand(QStringLiteral("quit"));
+    // A process in Starting state cannot receive commands yet. The started
+    // handler will send quit; the grace timer remains the bounded fallback.
+    // For a running engine, stop an active search before requesting exit.
+    if (process_->state() == QProcess::Running) {
+        writeCommand(QStringLiteral("stop"));
+        writeCommand(QStringLiteral("quit"));
+    }
 
     if (gracefulTimeoutMs <= 0) {
         process_->terminate();
