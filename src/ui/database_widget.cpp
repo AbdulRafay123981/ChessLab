@@ -166,6 +166,16 @@ DatabaseWidget::DatabaseWidget(QWidget* parent)
     layout->addLayout(filters);
     layout->addLayout(filterFooter);
 
+    emptyStateLabel_ = new QLabel(
+        QStringLiteral("No saved games yet. Import a PGN to start building your library."),
+        card);
+    emptyStateLabel_->setAlignment(Qt::AlignCenter);
+    emptyStateLabel_->setWordWrap(true);
+    emptyStateLabel_->setMinimumHeight(180);
+    emptyStateLabel_->setStyleSheet(QStringLiteral(
+        "color:#a6a29a;background:#111821;border:1px dashed #3a3f47;"
+        "border-radius:7px;padding:24px;font-size:10pt;"));
+    layout->addWidget(emptyStateLabel_);
     gamesList_ = new QListWidget(card);
     gamesList_->setMinimumHeight(360);
     layout->addWidget(gamesList_, 1);
@@ -478,6 +488,9 @@ void DatabaseWidget::filterGames()
             gamesList_->item(i)->setHidden(true);
         gamesList_->setCurrentRow(-1);
         countLabel_->setText(QStringLiteral("Invalid date range: From must not be after To."));
+        emptyStateLabel_->setText(QStringLiteral("The start date must not be later than the end date."));
+        emptyStateLabel_->show();
+        gamesList_->hide();
         return;
     }
 
@@ -520,6 +533,16 @@ void DatabaseWidget::filterGames()
     if (gamesList_->currentItem() && gamesList_->currentItem()->isHidden())
         gamesList_->setCurrentRow(-1);
     countLabel_->setText(QStringLiteral("Showing %1 of %2 entries").arg(visible).arg(total));
+    if (visible == 0) {
+        emptyStateLabel_->setText(total == 0
+            ? QStringLiteral("No saved games yet. Import a PGN to start building your library.")
+            : QStringLiteral("No games match these filters. Try changing or clearing your filters."));
+        emptyStateLabel_->show();
+        gamesList_->hide();
+    } else {
+        emptyStateLabel_->hide();
+        gamesList_->show();
+    }
 }
 
 void DatabaseWidget::clearFilters()

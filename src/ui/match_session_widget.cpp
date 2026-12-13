@@ -639,14 +639,14 @@ QString MatchSessionWidget::formatClock(const std::optional<std::int64_t>& milli
 {
     if (!milliseconds) return QStringLiteral("∞");
     const auto totalMs = std::max<std::int64_t>(0, *milliseconds);
-    const auto millis = totalMs % 1000;
+    const auto tenths = (totalMs % 1000) / 100;
     const auto totalSeconds = totalMs / 1000;
     const auto seconds = totalSeconds % 60;
     const auto minutes = totalSeconds / 60;
     return QStringLiteral("%1:%2.%3")
         .arg(minutes, 2, 10, QLatin1Char('0'))
         .arg(seconds, 2, 10, QLatin1Char('0'))
-        .arg(millis, 3, 10, QLatin1Char('0'));
+        .arg(tenths);
 }
 
 void MatchSessionWidget::updatePlayerStrips(match::Side activeSide)
