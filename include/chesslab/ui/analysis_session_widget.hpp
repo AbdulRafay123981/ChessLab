@@ -1,12 +1,14 @@
 #pragma once
 
 #include "chesslab/chess/position.hpp"
+#include "chesslab/games/game_record.hpp"
 #include "chesslab/engines/engine_registry.hpp"
 #include "chesslab/uci/engine_process.hpp"
 
 #include <QWidget>
 #include <QShowEvent>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -32,6 +34,8 @@ public:
 private:
     void showEvent(QShowEvent* event) override;
     void loadPosition();
+    void importPgn();
+    void exportPgn();
     void toggleAnalysis();
     void resumeAnalysis();
     void startAnalysis();
@@ -58,6 +62,8 @@ private:
     QSpinBox* multiPvInput_ = nullptr;
     QPushButton* engineBrowseButton_ = nullptr;
     QPushButton* loadPositionButton_ = nullptr;
+    QPushButton* importPgnButton_ = nullptr;
+    QPushButton* exportPgnButton_ = nullptr;
     QPushButton* pauseResumeButton_ = nullptr;
     QLabel* engineName_ = nullptr;
     QLabel* statusLabel_ = nullptr;
@@ -85,6 +91,8 @@ private:
     std::vector<chess::Position> positionHistory_;
     std::vector<std::string> moveHistory_;
     std::vector<std::string> sanHistory_;
+    std::unique_ptr<games::GameRecord> gameRecord_;
+    std::vector<games::GameNode*> historyNodes_;
     int historyIndex_ = 0;
 };
 
