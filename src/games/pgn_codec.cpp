@@ -527,15 +527,19 @@ PgnCollectionParseResult PgnCodec::parseMany(std::string_view pgn)
         const bool startsTag = first != std::string_view::npos && line[first] == '[';
         if (startsTag && lineStart > gameStart
             && endsWithResult(pgn.substr(gameStart, lineStart - gameStart))) {
-            if (!appendGame(lineStart))
+            if (!appendGame(lineStart)) {
+                collection.records.clear();
                 return collection;
+            }
             gameStart = lineStart;
         }
         lineStart = lineEnd + (lineEnd < pgn.size() ? 1 : 0);
     }
 
-    if (!appendGame(pgn.size()))
+    if (!appendGame(pgn.size())) {
+        collection.records.clear();
         return collection;
+    }
     if (collection.records.empty()) {
         collection.error = "No PGN games were found.";
         collection.errorOffset = 0;
