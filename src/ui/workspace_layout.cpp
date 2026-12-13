@@ -12,7 +12,7 @@ WorkspaceLayout::WorkspaceLayout(QWidget* parent)
 {
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
     setMinimumWidth(MinimumWorkspaceWidth);
-    setMaximumWidth(1480);
+    setMaximumWidth(1800);
 
     auto* root = new QHBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
