@@ -880,7 +880,9 @@ void AnalysisSessionWidget::handleBoardMoveRequested(int fromFile, int fromRank,
             if (move.back() == suffix.toLatin1()) chosen = move;
     }
     const std::string san = position_.sanUci(chosen);
-    if (san.empty() || !position_.playUci(chosen)) return;
+    if (san.empty()) return;
+    chess::Position nextPosition = position_;
+    if (!nextPosition.playUci(chosen)) return;
     if (historyIndex_ + 1 < static_cast<int>(positionHistory_.size())) {
         positionHistory_.resize(static_cast<std::size_t>(historyIndex_ + 1));
         moveHistory_.resize(static_cast<std::size_t>(historyIndex_));
@@ -890,10 +892,11 @@ void AnalysisSessionWidget::handleBoardMoveRequested(int fromFile, int fromRank,
     if (!gameRecord_)
         gameRecord_ = std::make_unique<games::GameRecord>(
             position_.variant(), positionHistory_.front().fen());
-    auto* parentNode = historyNodes_.empty() ? gameRecord_->current()
-        : historyNodes_[static_cast<std::size_t>(historyIndex_)];
+    if (historyNodes_.empty())
+        historyNodes_.push_back(gameRecord_->current());
+    auto* parentNode = historyNodes_[static_cast<std::size_t>(historyIndex_)];
     auto* addedNode = gameRecord_->addMove(
-        chosen, san, position_.fen(), parentNode, true);
+        chosen, san, nextPosition.fen(), parentNode, true);
     if (!addedNode) {
         for (const auto& child : parentNode->children) {
             if (child->uciMove == chosen) {
@@ -910,6 +913,8 @@ void AnalysisSessionWidget::handleBoardMoveRequested(int fromFile, int fromRank,
         return;
     }
     historyNodes_.push_back(addedNode);
+    gameRecord_->setCurrent(addedNode);
+    position_ = std::move(nextPosition);
     moveHistory_.push_back(chosen);
     sanHistory_.push_back(san);
     positionHistory_.push_back(position_);
