@@ -344,6 +344,16 @@ void EngineProcess::writeCommand(const QString& command)
 void EngineProcess::handleProcessError()
 {
     emit engineErrorOccurred(process_->errorString());
+
+    // FailedToStart does not produce QProcess::finished(). If shutdown was
+    // requested during Starting, complete that lifecycle explicitly.
+    if (shuttingDown_ && process_->state() == QProcess::NotRunning) {
+        handshakeTimer_->stop();
+        shutdownTimer_->stop();
+        killTimer_->stop();
+        shuttingDown_ = false;
+        emit shutdownCompleted();
+    }
 }
 
 } // namespace chesslab::uci
