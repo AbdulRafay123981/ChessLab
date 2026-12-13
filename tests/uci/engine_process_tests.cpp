@@ -127,7 +127,28 @@ int main(int argc, char* argv[])
         std::cerr << "FAILED: shutdown during active search did not complete cleanly.\n";
         return EXIT_FAILURE;
     }
-    std::cout << "Active-search shutdown test passed.\n";
+    std::cout << "Active-search shutdown test passed.\\n";
+
+    // Exercise the Starting-state race: shutdown is requested immediately
+    // after start(), before the QProcess::started callback is guaranteed.
+    bool startupShutdownCompleted = false;
+    QObject::connect(&engine, &chesslab::uci::EngineProcess::shutdownCompleted,
+                     &loop, [&] {
+                         startupShutdownCompleted = true;
+                         loop.quit();
+                     });
+    engine.start(QCoreApplication::applicationFilePath(),
+                 {QStringLiteral("--fake-uci-engine")});
+    engine.shutdown(500, 100);
+    safetyTimeout.start(3000);
+    loop.exec();
+    safetyTimeout.stop();
+
+    if (!startupShutdownCompleted || engine.isRunning()) {
+        std::cerr << "FAILED: shutdown during process startup did not complete.\\n";
+        return EXIT_FAILURE;
+    }
+    std::cout << "Startup-race shutdown test passed.\\n";
 
     return EXIT_SUCCESS;
 }
