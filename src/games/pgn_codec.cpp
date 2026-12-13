@@ -288,6 +288,11 @@ private:
             ++index_;
             if (san.empty())
                 continue;
+            if (resultSeen_) {
+                error_ = "Unexpected movetext after the game result.";
+                errorOffset_ = token.offset;
+                return false;
+            }
             if (san.front() == '$') {
                 unsigned nag = 0;
                 const auto digits = std::string_view(san).substr(1);
@@ -307,13 +312,19 @@ private:
             if (san.empty() || san == "..." || san == "e.p." || san == "ep")
                 continue;
             if (isResult(san)) {
+                if (variation) {
+                    error_ = "A game result cannot appear inside a variation.";
+                    errorOffset_ = token.offset;
+                    return false;
+                }
                 if (!record_->setResult(san)) {
                     error_ = "Invalid PGN game result.";
                     errorOffset_ = token.offset;
                     return false;
                 }
+                resultSeen_ = true;
                 endNode = current;
-                return true;
+                continue;
             }
 
             std::string annotation;
@@ -382,6 +393,7 @@ private:
     std::size_t index_ = 0;
     std::string error_;
     std::size_t errorOffset_ = 0;
+    bool resultSeen_ = false;
 };
 
 void appendComment(std::ostringstream& out, const GameNode& node)
