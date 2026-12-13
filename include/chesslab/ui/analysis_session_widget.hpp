@@ -48,6 +48,8 @@ private:
     void refreshLegalMoveHints();
     void navigateHistory(int index);
     void refreshHistoryControls();
+    void refreshContinuationChoices();
+    void selectContinuation(int childIndex);
     void setBusy(bool busy);
     void showInfo(const uci::EngineInfo& info);
     void showError(const QString& message);
@@ -74,6 +76,7 @@ private:
     QTableWidget* linesTable_ = nullptr;
     ChessBoardWidget* boardWidget_ = nullptr;
     QListWidget* moveList_ = nullptr;
+    QComboBox* continuationBox_ = nullptr;
     QPushButton* previousMoveButton_ = nullptr;
     QPushButton* nextMoveButton_ = nullptr;
     QLabel* historyLabel_ = nullptr;
