@@ -464,6 +464,26 @@ void AnalysisSessionWidget::startAnalysis()
         return;
     }
     const auto profile=*selected;
+
+    if (replacingEngine_) {
+        return;
+    }
+    if (engine_ && engine_->isRunning()) {
+        auto* previousEngine = engine_;
+        replacingEngine_ = true;
+        engine_ = nullptr;
+        disconnect(previousEngine, nullptr, this, nullptr);
+        connect(previousEngine, &uci::EngineProcess::shutdownCompleted, this,
+                [this, previousEngine] {
+                    previousEngine->deleteLater();
+                    replacingEngine_ = false;
+                    startAnalysis();
+                });
+        statusLabel_->setText(QStringLiteral("Closing the previous engine…"));
+        previousEngine->shutdown();
+        return;
+    }
+
     // The board position is authoritative. FEN edits must be committed with
     // Load position so move history and the displayed position cannot diverge.
     paused_ = false;
