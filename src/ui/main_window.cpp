@@ -95,7 +95,13 @@ MainWindow::MainWindow(QWidget* parent)
     pages_ = new QStackedWidget(central);
     analysis_ = new AnalysisSessionWidget(&registry_, pages_);
     pages_->addWidget(analysis_);
-    pages_->addWidget(new MatchSessionWidget(&registry_, pages_));
+    auto* matchWorkspace = new MatchSessionWidget(&registry_, pages_);
+    pages_->addWidget(matchWorkspace);
+    connect(matchWorkspace, &MatchSessionWidget::openGameRequested, this,
+            [this](const QString& pgnText) {
+                if (analysis_->loadPgnText(pgnText))
+                    navigate(0);
+            });
     pages_->addWidget(new EngineLibraryWidget(&registry_, pages_));
 
     const auto makePlaceholder = [this](const QString& headingText, const QString& detail) {
