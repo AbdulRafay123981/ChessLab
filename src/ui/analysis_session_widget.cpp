@@ -66,10 +66,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
 {
     setMinimumSize(900, 620);
     setAutoFillBackground(true);
-    setStyleSheet(workspaceStyleSheet() + QStringLiteral(R"(
-        QPushButton#pauseResumeButton { background:#25282D; border-color:#3A3F47; color:#E8E6E1; }
-        QPushButton#pauseResumeButton:hover { background:#303d4d; }
-    )"));
+    setStyleSheet(workspaceStyleSheet());
 
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
@@ -96,6 +93,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     fenRow->setContentsMargins(12,8,12,8);
     fenRow->setSpacing(8);
     auto* fenLabel=new QLabel(QStringLiteral("FEN"),fenCard);
+    fenLabel->setObjectName(QStringLiteral("analysisEyebrow"));
     fenLabel->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;font-weight:400;"));
     fenLabel->setFixedWidth(34);
     fenInput_=new QLineEdit(fenCard);
@@ -121,6 +119,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     engineLayout->setContentsMargins(14,12,14,12);
     engineLayout->setSpacing(9);
     auto* engineTitle=new QLabel(QStringLiteral("Analysis engine"),engineCard);
+    engineTitle->setObjectName(QStringLiteral("analysisSectionTitle"));
     engineTitle->setStyleSheet(QStringLiteral("font-size:10pt;font-weight:650;color:#E8E6E1;"));
     engineLayout->addWidget(engineTitle);
 
@@ -128,6 +127,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     auto* variantColumn = new QVBoxLayout;
     variantColumn->setSpacing(4);
     auto* variantLabel = new QLabel(QStringLiteral("VARIANT"), engineCard);
+    variantLabel->setObjectName(QStringLiteral("analysisEyebrow"));
     variantLabel->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;font-weight:600;"));
     variantBox_ = new QComboBox(engineCard);
     variantBox_->addItem(QStringLiteral("Standard"), static_cast<int>(chess::Variant::Standard));
@@ -138,6 +138,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     auto* indexColumn = new QVBoxLayout;
     indexColumn->setSpacing(4);
     auto* indexLabel = new QLabel(QStringLiteral("960 INDEX"), engineCard);
+    indexLabel->setObjectName(QStringLiteral("analysisEyebrow"));
     indexLabel->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;font-weight:600;"));
     chess960IndexInput_ = new QSpinBox(engineCard);
     chess960IndexInput_->setRange(0, 959);
@@ -186,9 +187,11 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     auto* limits=new QHBoxLayout;
     limits->setSpacing(12);
     auto* pvLabel=new QLabel(QStringLiteral("MULTIPV"),engineCard);
+    pvLabel->setObjectName(QStringLiteral("analysisEyebrow"));
     pvLabel->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;font-weight:700;"));
     auto* depthColumn=new QVBoxLayout; depthColumn->setSpacing(4);
     auto* searchModeLabel=new QLabel(QStringLiteral("SEARCH"),engineCard);
+    searchModeLabel->setObjectName(QStringLiteral("analysisEyebrow"));
     searchModeLabel->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;font-weight:600;"));
     auto* searchModeValue=new QLabel(QStringLiteral("Continuous"),engineCard);
     searchModeValue->setFixedHeight(36);
@@ -233,15 +236,17 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     historyLayout->setContentsMargins(14, 12, 14, 12);
     historyLayout->setSpacing(7);
     auto* historyTitle = new QLabel(QStringLiteral("Move history"), historyCard);
+    historyTitle->setObjectName(QStringLiteral("analysisSectionTitle"));
     historyTitle->setStyleSheet(QStringLiteral("font-size:10pt;font-weight:650;color:#E8E6E1;"));
     historyLayout->addWidget(historyTitle);
     moveList_ = new QListWidget(historyCard);
     moveList_->setMinimumHeight(90);
     moveList_->setMaximumHeight(150);
-    moveList_->setStyleSheet(QStringLiteral("QListWidget{background:#1E2024;border:1px solid #2E3238;border-radius:5px;padding:3px;} QListWidget::item{padding:4px;color:#E8E6E1;} QListWidget::item:selected{background:#3A3021;color:#ffffff;}"));
+    moveList_->setObjectName(QStringLiteral("analysisMoveList"));
     historyLayout->addWidget(moveList_);
     historyLayout->addSpacing(3);
     auto* continuationLabel = new QLabel(QStringLiteral("CONTINUATIONS"), historyCard);
+    continuationLabel->setObjectName(QStringLiteral("analysisEyebrow"));
     continuationLabel->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;font-weight:600;"));
     historyLayout->addWidget(continuationLabel);
     historyLayout->addSpacing(2);
@@ -257,7 +262,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     nextMoveButton_ = new QPushButton(QStringLiteral("Next"), historyCard);
     auto* lastMoveButton = new QPushButton(QStringLiteral(">|"), historyCard);
     historyLabel_ = new QLabel(QStringLiteral("Start"), historyCard);
-    historyLabel_->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;"));
+    historyLabel_->setObjectName(QStringLiteral("analysisEyebrow"));
     historyControls->addWidget(firstMoveButton);
     historyControls->addWidget(previousMoveButton_);
     historyControls->addWidget(historyLabel_, 1, Qt::AlignCenter);
@@ -279,13 +284,15 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     outputLayout->setContentsMargins(14,12,14,12);
     outputLayout->setSpacing(9);
     auto* outputTitle=new QLabel(QStringLiteral("Engine output"),outputCard);
+    outputTitle->setObjectName(QStringLiteral("analysisSectionTitle"));
     outputTitle->setStyleSheet(QStringLiteral("font-size:10pt;font-weight:650;color:#E8E6E1;"));
     outputLayout->addWidget(outputTitle);
     auto* scoreRow=new QHBoxLayout;
     auto* evaluationTitle=new QLabel(QStringLiteral("EVALUATION  ·  WHITE POV"),outputCard);
+    evaluationTitle->setObjectName(QStringLiteral("analysisEyebrow"));
     evaluationTitle->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;font-weight:650;"));
     engineName_=new QLabel(QStringLiteral("No engine selected"),outputCard);
-    engineName_->setStyleSheet(QStringLiteral("color:#E8E6E1;background:#25282D;border:1px solid #3A3F47;border-radius:10px;padding:3px 8px;font-size:8pt;"));
+    engineName_->setObjectName(QStringLiteral("analysisEngineBadge"));
     engineName_->setMaximumWidth(190);
     scoreRow->addWidget(evaluationTitle);
     scoreRow->addSpacing(12);
@@ -293,7 +300,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     scoreRow->addStretch(1);
     outputLayout->addLayout(scoreRow);
     evaluationLabel_=new QLabel(QStringLiteral("—"),outputCard);
-    evaluationLabel_->setStyleSheet(QStringLiteral("color:#7C7972;font-size:28pt;font-weight:700;font-family:'Consolas','Cascadia Mono',monospace;"));
+    evaluationLabel_->setObjectName(QStringLiteral("analysisEvaluation"));
     evaluationLabel_->setMinimumHeight(52);
     outputLayout->addWidget(evaluationLabel_);
 
@@ -301,10 +308,10 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     auto makeMetric=[outputCard,metrics](const QString& title,QLabel*& value) {
         auto* cell=new QFrame(outputCard);
         cell->setObjectName(QStringLiteral("statTile"));
-        cell->setStyleSheet(QStringLiteral("QFrame#statTile { background:#1E2024; border:1px solid #2E3238; border-radius:6px; }"));
+        cell->setObjectName(QStringLiteral("analysisStatTile"));
         auto* box=new QVBoxLayout(cell); box->setContentsMargins(9,6,9,6); box->setSpacing(2);
-        auto* label=new QLabel(title,cell); label->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;font-weight:600;"));
-        value=new QLabel(QStringLiteral("—"),cell); value->setMinimumHeight(28); value->setAlignment(Qt::AlignVCenter|Qt::AlignLeft); value->setStyleSheet(QStringLiteral("font-size:18pt;font-weight:650;font-family:'Consolas','Cascadia Mono',monospace;"));
+        auto* label=new QLabel(title,cell); label->setObjectName(QStringLiteral("analysisEyebrow"));
+        value=new QLabel(QStringLiteral("—"),cell); value->setObjectName(QStringLiteral("analysisMetricValue")); value->setMinimumHeight(28); value->setAlignment(Qt::AlignVCenter|Qt::AlignLeft);
         box->addWidget(label); box->addWidget(value); metrics->addWidget(cell,1);
     };
     makeMetric(QStringLiteral("SEARCH DEPTH"),depthLabel_);
@@ -313,11 +320,12 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     outputLayout->addLayout(metrics);
     auto* pvPanel=new QFrame(outputCard);
     pvPanel->setObjectName(QStringLiteral("pvPanel"));
-    pvPanel->setStyleSheet(QStringLiteral("QFrame#pvPanel{background:#1E2024;border:1px solid #3A3F47;border-radius:6px;}"));
+    pvPanel->setObjectName(QStringLiteral("analysisPvPanel"));
     auto* pvLayout=new QVBoxLayout(pvPanel);
     pvLayout->setContentsMargins(10,9,10,9);
     pvLayout->setSpacing(4);
     auto* pvHeading=new QLabel(QStringLiteral("PRINCIPAL VARIATION"),pvPanel);
+    pvHeading->setObjectName(QStringLiteral("analysisPvHeading"));
     pvHeading->setStyleSheet(QStringLiteral("color:#7C7972;font-size:8pt;font-weight:400;"));
     pvLayout->addWidget(pvHeading);
     pvPanel->setMinimumHeight(190);
@@ -333,14 +341,14 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     linesTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
     linesTable_->setSelectionMode(QAbstractItemView::SingleSelection);
     linesTable_->setAlternatingRowColors(true);
-    linesTable_->setStyleSheet(QStringLiteral("QTableWidget{background:#1E2024;border:1px solid #2E3238;color:#E8E6E1;gridline-color:#2E3238;alternate-background-color:#19222d;} QHeaderView::section{background:#25282D;color:#A6A29A;border:0;padding:6px;} QTableWidget::item{padding:6px;} QTableWidget::item:selected{background:#3A3021;}"));
+    linesTable_->setObjectName(QStringLiteral("analysisPvTable"));
     pvLayout->addWidget(linesTable_,1);
     outputLayout->addWidget(pvPanel,1);
     sideLayout->addWidget(outputCard,1);
     statusLabel_=new QLabel(QStringLiteral("Load a position and choose an engine to begin."),this);
     statusLabel_->setWordWrap(false);
     statusLabel_->setFixedHeight(32);
-    statusLabel_->setStyleSheet(QStringLiteral("color:#E8E6E1;background:#1E2024;border:1px solid #2E3238;border-radius:5px;padding:4px 10px;"));
+    statusLabel_->setObjectName(QStringLiteral("analysisStatus"));
     root->addWidget(statusLabel_);
     connect(loadPositionButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::loadPosition);
     connect(importPgnButton_, &QPushButton::clicked,

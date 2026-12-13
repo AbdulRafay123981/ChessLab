@@ -103,7 +103,7 @@ QString workspaceStyleSheet()
             min-height: 24px;
             selection-background-color: #39495d;
         }
-        QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border: 1px solid #65758a; }
+        QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border: 1px solid #C9A25E; }
         QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {
             color: #A6A29A; background: #25282D;
         }
@@ -139,8 +139,8 @@ QString workspaceStyleSheet()
             background: #25282D; color: #E8E6E1; border: 1px solid #3A3F47;
             border-radius: 6px; padding: 5px 12px; min-height: 24px; font-weight: 600;
         }
-        QPushButton:hover { background: #2a3645; }
-        QPushButton:pressed { background: #17202a; }
+        QPushButton:hover { background: #30291f; border-color: #5A4930; }
+        QPushButton:pressed { background: #211d18; }
         QPushButton:disabled { color: #a6a29a; background: #25282D; border-color: #3a3f47; }
         QPushButton:focus { border: 1px solid #c9a25e; }
 
@@ -153,6 +153,45 @@ QString workspaceStyleSheet()
         QGroupBox::title {
             subcontrol-origin: padding; subcontrol-position: top left;
             left: 10px; top: 6px; padding: 0; color: #E8E6E1;
+        }
+
+
+        QLabel#analysisSectionTitle { color:#E8E6E1; font-size:10pt; font-weight:650; }
+        QLabel#analysisEyebrow { color:#A6A29A; font-size:8pt; font-weight:650; letter-spacing:0.5px; }
+        QLabel#analysisEngineBadge {
+            color:#E8E6E1; background:#25282D; border:1px solid #3A3F47;
+            border-radius:10px; padding:3px 8px; font-size:8pt;
+        }
+        QLabel#analysisEvaluation {
+            color:#E8E6E1; font-size:29pt; font-weight:700;
+            font-family:"Consolas","Cascadia Mono",monospace;
+        }
+        QFrame#analysisStatTile { background:#25282D; border:1px solid #2E3238; border-radius:6px; }
+        QLabel#analysisMetricValue {
+            color:#E8E6E1; font-size:18pt; font-weight:650;
+            font-family:"Consolas","Cascadia Mono",monospace;
+        }
+        QFrame#analysisPvPanel { background:#1A1C20; border:1px solid #3A3F47; border-radius:6px; }
+        QLabel#analysisPvHeading { color:#A6A29A; font-size:8pt; font-weight:650; letter-spacing:0.5px; }
+        QTableWidget#analysisPvTable {
+            background:#1A1C20; color:#E8E6E1; border:0;
+            gridline-color:#2E3238; alternate-background-color:#22252A;
+        }
+        QTableWidget#analysisPvTable::item { padding:6px 8px; }
+        QTableWidget#analysisPvTable::item:selected { background:#3A3021; color:#F0E5CF; }
+        QTableWidget#analysisPvTable QHeaderView::section {
+            background:#25282D; color:#A6A29A; border:0;
+            border-bottom:1px solid #3A3F47; padding:6px 8px;
+        }
+        QListWidget#analysisMoveList { background:#1A1C20; border:1px solid #2E3238; border-radius:5px; padding:3px; }
+        QListWidget#analysisMoveList::item { padding:4px 6px; color:#E8E6E1; }
+        QListWidget#analysisMoveList::item:selected { background:#3A3021; color:#F0E5CF; }
+        QPushButton#pauseResumeButton { background:#3A3021; border:1px solid #6A5433; color:#F0E5CF; }
+        QPushButton#pauseResumeButton:hover { background:#463923; border-color:#8A6C3E; }
+        QPushButton#pauseResumeButton:pressed { background:#2C251B; }
+        QLabel#analysisStatus {
+            color:#C7C2B8; background:#1E2024; border:1px solid #2E3238;
+            border-radius:5px; padding:4px 10px;
         }
 
         QScrollBar:vertical { background: transparent; width: 8px; margin: 2px 0; }
