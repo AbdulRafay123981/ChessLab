@@ -52,6 +52,7 @@ private:
     QComboBox* variantBox_ = nullptr;
     QSpinBox* chess960IndexInput_ = nullptr;
     bool engineSupportsChess960_ = false;
+    bool replacingEngine_ = false;
     engines::EngineRegistry* registry_ = nullptr;
     QLineEdit* fenInput_ = nullptr;
     QSpinBox* multiPvInput_ = nullptr;

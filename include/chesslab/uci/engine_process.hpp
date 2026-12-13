@@ -6,6 +6,7 @@
 #include <QObject>
 #include <QProcess>
 #include <QStringList>
+#include <QTimer>
 
 #include <cstdint>
 #include <optional>
@@ -38,6 +39,7 @@ public:
     EngineProcess& operator=(const EngineProcess&) = delete;
 
     void start(const QString& program, const QStringList& arguments = {});
+    void setHandshakeTimeout(int timeoutMs);
     void requestReady();
     void setOption(const std::string& name,
                    const std::optional<std::string>& value = std::nullopt);
@@ -48,6 +50,7 @@ public:
     void go(const GoLimits& limits = {});
     void stopSearch();
     void quit();
+    void shutdown(int gracefulTimeoutMs = 1000, int terminateTimeoutMs = 500);
 
     [[nodiscard]] bool isRunning() const;
     [[nodiscard]] bool isUciReady() const noexcept;
@@ -64,6 +67,7 @@ signals:
     void diagnosticReceived(const QString& line);
     void engineErrorOccurred(const QString& message);
     void processFinished(int exitCode, QProcess::ExitStatus status);
+    void shutdownCompleted();
 
 private slots:
     void readStandardOutput();
@@ -74,8 +78,14 @@ private:
     void processLine(const QByteArray& line);
 
     QProcess* process_;
+    QTimer* handshakeTimer_;
+    QTimer* shutdownTimer_;
+    QTimer* killTimer_;
     QByteArray outputBuffer_;
+    int handshakeTimeoutMs_ = 10'000;
     bool uciReady_ = false;
+    bool shuttingDown_ = false;
+    int terminateTimeoutMs_ = 500;
 };
 
 } // namespace chesslab::uci

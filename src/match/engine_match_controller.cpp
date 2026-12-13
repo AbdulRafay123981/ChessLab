@@ -457,15 +457,9 @@ void EngineMatchController::finish(
     clockTimer_->stop();
     clock_.stop();
 
-    const auto activeSide = searchingSide_;
     searchingSide_.reset();
-    if (activeSide) {
-        engines_[index(*activeSide)]->stopSearch();
-    }
     for (auto* engine : engines_) {
-        if (engine->isRunning()) {
-            engine->quit();
-        }
+        engine->shutdown();
     }
 
     emit stateChanged(state_);
@@ -499,10 +493,7 @@ void EngineMatchController::fail(const QString& message,
     clockTimer_->stop();
     clock_.stop();
     for (auto* engine : engines_) {
-        if (engine->isRunning()) {
-            engine->stopSearch();
-            engine->quit();
-        }
+        engine->shutdown();
     }
 
     emit stateChanged(state_);

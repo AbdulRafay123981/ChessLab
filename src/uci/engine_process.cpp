@@ -3,6 +3,7 @@
 #include <QProcess>
 #include <QString>
 #include <QByteArray>
+#include <algorithm>
 
 #include <utility>
 
@@ -34,10 +35,51 @@ EngineProcess::EngineProcess(QObject* parent)
     qRegisterMetaType<EngineInfo>();
     qRegisterMetaType<BestMove>();
 
+    handshakeTimer_ = new QTimer(this);
+    handshakeTimer_->setSingleShot(true);
+    shutdownTimer_ = new QTimer(this);
+    shutdownTimer_->setSingleShot(true);
+    killTimer_ = new QTimer(this);
+    killTimer_->setSingleShot(true);
+
+    connect(shutdownTimer_, &QTimer::timeout, this, [this] {
+        if (!shuttingDown_ || process_->state() == QProcess::NotRunning) {
+            return;
+        }
+        process_->terminate();
+        killTimer_->start(terminateTimeoutMs_);
+    });
+    connect(killTimer_, &QTimer::timeout, this, [this] {
+        if (shuttingDown_ && process_->state() != QProcess::NotRunning) {
+            process_->kill();
+        }
+    });
+    connect(handshakeTimer_, &QTimer::timeout, this, [this] {
+        if (uciReady_ || process_->state() == QProcess::NotRunning) {
+            return;
+        }
+
+        shutdown(0, 250);
+        emit engineErrorOccurred(
+            QStringLiteral("Timed out waiting for the engine's UCI handshake."));
+    });
+
     connect(process_, &QProcess::started, this, [this] {
         outputBuffer_.clear();
         uciReady_ = false;
+
+        // shutdown() may be requested while QProcess is still Starting.
+        // In that case, do not begin a handshake or send stop before UCI is
+        // available; send quit once the child is actually running.
+        if (shuttingDown_) {
+            writeCommand(QStringLiteral("quit"));
+            return;
+        }
+
         writeCommand(QStringLiteral("uci"));
+        if (handshakeTimeoutMs_ > 0) {
+            handshakeTimer_->start(handshakeTimeoutMs_);
+        }
     });
     connect(process_, &QProcess::readyReadStandardOutput,
             this, &EngineProcess::readStandardOutput);
@@ -51,24 +93,28 @@ EngineProcess::EngineProcess(QObject* parent)
             this, &EngineProcess::handleProcessError);
     connect(process_, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
             this, [this](int exitCode, QProcess::ExitStatus status) {
+                handshakeTimer_->stop();
+                shutdownTimer_->stop();
+                killTimer_->stop();
                 uciReady_ = false;
                 emit processFinished(exitCode, status);
+                if (shuttingDown_) {
+                    shuttingDown_ = false;
+                    emit shutdownCompleted();
+                }
             });
 }
 
 EngineProcess::~EngineProcess()
 {
-    if (process_->state() == QProcess::NotRunning) {
-        return;
-    }
-
-    writeCommand(QStringLiteral("quit"));
-    if (!process_->waitForFinished(500)) {
-        process_->terminate();
-        if (!process_->waitForFinished(500)) {
-            process_->kill();
-            process_->waitForFinished(500);
-        }
+    // Normal shutdown is asynchronous through shutdown(). Destruction is the
+    // emergency fallback: request immediate termination rather than blocking
+    // the GUI thread through several waitForFinished() intervals.
+    handshakeTimer_->stop();
+    shutdownTimer_->stop();
+    killTimer_->stop();
+    if (process_->state() != QProcess::NotRunning) {
+        process_->kill();
     }
 }
 
@@ -80,10 +126,26 @@ void EngineProcess::start(const QString& program, const QStringList& arguments)
     }
 
     outputBuffer_.clear();
+    handshakeTimer_->stop();
+    shutdownTimer_->stop();
+    killTimer_->stop();
+    shuttingDown_ = false;
     uciReady_ = false;
     process_->setProgram(program);
     process_->setArguments(arguments);
     process_->start();
+}
+
+void EngineProcess::setHandshakeTimeout(int timeoutMs)
+{
+    handshakeTimeoutMs_ = std::max(0, timeoutMs);
+    if (process_->state() == QProcess::Running && !uciReady_) {
+        if (handshakeTimeoutMs_ == 0) {
+            handshakeTimer_->stop();
+        } else {
+            handshakeTimer_->start(handshakeTimeoutMs_);
+        }
+    }
 }
 
 void EngineProcess::requestReady()
@@ -169,6 +231,40 @@ void EngineProcess::quit()
     writeCommand(QStringLiteral("quit"));
 }
 
+void EngineProcess::shutdown(int gracefulTimeoutMs, int terminateTimeoutMs)
+{
+    if (process_->state() == QProcess::NotRunning) {
+        if (shuttingDown_) {
+            shuttingDown_ = false;
+        }
+        emit shutdownCompleted();
+        return;
+    }
+
+    if (shuttingDown_) {
+        return;
+    }
+
+    shuttingDown_ = true;
+    handshakeTimer_->stop();
+    terminateTimeoutMs_ = std::max(0, terminateTimeoutMs);
+
+    // A process in Starting state cannot receive commands yet. The started
+    // handler will send quit; the grace timer remains the bounded fallback.
+    // For a running engine, stop an active search before requesting exit.
+    if (process_->state() == QProcess::Running) {
+        writeCommand(QStringLiteral("stop"));
+        writeCommand(QStringLiteral("quit"));
+    }
+
+    if (gracefulTimeoutMs <= 0) {
+        process_->terminate();
+        killTimer_->start(terminateTimeoutMs_);
+    } else {
+        shutdownTimer_->start(gracefulTimeoutMs);
+    }
+}
+
 bool EngineProcess::isRunning() const
 {
     return process_->state() != QProcess::NotRunning;
@@ -199,6 +295,7 @@ void EngineProcess::processLine(const QByteArray& bytes)
     emit protocolLineReceived(line);
 
     if (line == QStringLiteral("uciok")) {
+        handshakeTimer_->stop();
         uciReady_ = true;
         emit uciHandshakeCompleted();
         return;
@@ -247,6 +344,16 @@ void EngineProcess::writeCommand(const QString& command)
 void EngineProcess::handleProcessError()
 {
     emit engineErrorOccurred(process_->errorString());
+
+    // FailedToStart does not produce QProcess::finished(). If shutdown was
+    // requested during Starting, complete that lifecycle explicitly.
+    if (shuttingDown_ && process_->state() == QProcess::NotRunning) {
+        handshakeTimer_->stop();
+        shutdownTimer_->stop();
+        killTimer_->stop();
+        shuttingDown_ = false;
+        emit shutdownCompleted();
+    }
 }
 
 } // namespace chesslab::uci
