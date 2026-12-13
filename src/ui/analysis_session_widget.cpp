@@ -6,6 +6,7 @@
 #include "chesslab/games/pgn_codec.hpp"
 
 #include <QComboBox>
+#include <QApplication>
 #include <QFileDialog>
 #include <QFile>
 #include <QFileInfo>
@@ -18,9 +19,15 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QList>
 #include <QLineEdit>
-#include <QListWidget>
+#include <QTextBrowser>
+#include <QShortcut>
+#include <QKeySequence>
+#include <QAbstractSpinBox>
 #include <QTableWidget>
+#include <QTabWidget>
+#include <QStackedWidget>
 #include <QAbstractItemView>
 #include <QTableWidgetItem>
 #include <QHeaderView>
@@ -28,6 +35,8 @@
 #include <QMessageBox>
 #include <QInputDialog>
 #include <QSignalBlocker>
+#include <QUrl>
+#include <QVector>
 #include <QPushButton>
 #include <QSizePolicy>
 #include <QSpinBox>
@@ -36,6 +45,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <functional>
 #include <iterator>
 #include <utility>
 
@@ -86,7 +96,6 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     boardLayoutColumn->addWidget(boardHost,1);
 
     auto* fenCard=new QFrame(boardHost);
-    boardHost->setBottomPanel(fenCard,52,8);
     fenCard->setFixedHeight(52);
     fenCard->setObjectName(QStringLiteral("analysisCard"));
     auto* fenRow=new QHBoxLayout(fenCard);
@@ -211,7 +220,6 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     pauseResumeButton_->setObjectName(QStringLiteral("pauseResumeButton")); pauseResumeButton_->setFixedHeight(38);
     buttons->addWidget(pauseResumeButton_,1);
     engineLayout->addLayout(buttons);
-    sideLayout->addWidget(engineCard);
     connect(pauseResumeButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::toggleAnalysis);
     connect(engineBox_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int) {
         engineError_.clear();
@@ -239,10 +247,18 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     historyTitle->setObjectName(QStringLiteral("analysisSectionTitle"));
     historyTitle->setStyleSheet(QStringLiteral("font-size:10pt;font-weight:650;color:#E8E6E1;"));
     historyLayout->addWidget(historyTitle);
-    moveList_ = new QListWidget(historyCard);
-    moveList_->setMinimumHeight(90);
-    moveList_->setMaximumHeight(150);
+    moveList_ = new QTextBrowser(historyCard);
+    moveList_->setMinimumHeight(96);
+    moveList_->setMaximumHeight(164);
     moveList_->setObjectName(QStringLiteral("analysisMoveList"));
+    moveList_->setOpenLinks(false);
+    moveList_->setOpenExternalLinks(false);
+    moveList_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    moveList_->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    moveList_->setFrameShape(QFrame::NoFrame);
+    moveList_->setStyleSheet(QStringLiteral(
+        "QTextBrowser#analysisMoveList { background:transparent; border:0; "
+        "color:#E8E6E1; padding:4px; selection-background-color:#6A5433; }"));
     historyLayout->addWidget(moveList_);
     historyLayout->addSpacing(3);
     auto* continuationLabel = new QLabel(QStringLiteral("CONTINUATIONS"), historyCard);
@@ -257,26 +273,73 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     connect(continuationBox_, qOverload<int>(&QComboBox::currentIndexChanged),
             this, &AnalysisSessionWidget::selectContinuation);
     auto* historyControls = new QHBoxLayout;
-    auto* firstMoveButton = new QPushButton(QStringLiteral("|<"), historyCard);
-    previousMoveButton_ = new QPushButton(QStringLiteral("Previous"), historyCard);
-    nextMoveButton_ = new QPushButton(QStringLiteral("Next"), historyCard);
-    auto* lastMoveButton = new QPushButton(QStringLiteral(">|"), historyCard);
-    historyLabel_ = new QLabel(QStringLiteral("Start"), historyCard);
+    historyControls->setContentsMargins(0, 4, 0, 0);
+    historyControls->setSpacing(8);
+    auto* firstMoveButton = new QPushButton(QStringLiteral("⏮"), boardColumn);
+    previousMoveButton_ = new QPushButton(QStringLiteral("‹"), boardColumn);
+    nextMoveButton_ = new QPushButton(QStringLiteral("›"), boardColumn);
+    auto* lastMoveButton = new QPushButton(QStringLiteral("⏭"), boardColumn);
+    historyLabel_ = new QLabel(QStringLiteral("Start"), boardColumn);
     historyLabel_->setObjectName(QStringLiteral("analysisEyebrow"));
+    for (auto* button : {firstMoveButton, previousMoveButton_, nextMoveButton_, lastMoveButton}) {
+        button->setFixedHeight(38);
+        button->setMinimumWidth(48);
+    }
     historyControls->addWidget(firstMoveButton);
     historyControls->addWidget(previousMoveButton_);
     historyControls->addWidget(historyLabel_, 1, Qt::AlignCenter);
     historyControls->addWidget(nextMoveButton_);
     historyControls->addWidget(lastMoveButton);
-    historyLayout->addLayout(historyControls);
-    sideLayout->addWidget(historyCard);
+    auto* moveNavigation = new QFrame(boardColumn);
+    moveNavigation->setObjectName(QStringLiteral("analysisMoveNavigation"));
+    moveNavigation->setLayout(historyControls);
+    boardLayoutColumn->addWidget(moveNavigation);
     connect(firstMoveButton, &QPushButton::clicked, this, [this] { navigateHistory(0); });
     connect(previousMoveButton_, &QPushButton::clicked, this, [this] { navigateHistory(historyIndex_ - 1); });
     connect(nextMoveButton_, &QPushButton::clicked, this, [this] { navigateHistory(historyIndex_ + 1); });
     connect(lastMoveButton, &QPushButton::clicked, this, [this] { navigateHistory(static_cast<int>(positionHistory_.size()) - 1); });
-    connect(moveList_, &QListWidget::currentRowChanged, this, [this](int row) {
-        if (row >= 0) navigateHistory(row + 1);
+    connect(moveList_, &QTextBrowser::anchorClicked, this, [this](const QUrl& url) {
+        if (url.scheme() != QStringLiteral("ply")) return;
+        bool validPly = false;
+        const int ply = url.path().toInt(&validPly);
+        if (validPly) navigateHistory(ply);
     });
+
+    // Navigation shortcuts are scoped to this workspace and ignored while
+    // the user is editing a text field or changing a numeric/combo value.
+    QVector<QShortcut*> historyShortcuts;
+    const auto addHistoryShortcut = [this, &historyShortcuts](
+        const QKeySequence& sequence, const std::function<void()>& action) {
+        auto* shortcut = new QShortcut(sequence, this);
+        shortcut->setContext(Qt::WidgetWithChildrenShortcut);
+        connect(shortcut, &QShortcut::activated, this, action);
+        historyShortcuts.push_back(shortcut);
+    };
+    addHistoryShortcut(QKeySequence(Qt::Key_Left), [this] { navigateHistory(historyIndex_ - 1); });
+    addHistoryShortcut(QKeySequence(Qt::Key_Right), [this] { navigateHistory(historyIndex_ + 1); });
+    addHistoryShortcut(QKeySequence(Qt::Key_Up), [this] { navigateHistory(0); });
+    addHistoryShortcut(QKeySequence(Qt::Key_Down), [this] {
+        navigateHistory(static_cast<int>(positionHistory_.size()) - 1);
+    });
+    addHistoryShortcut(QKeySequence(Qt::Key_F), [this] {
+        if (boardWidget_) boardWidget_->flipBoard();
+    });
+
+    // Disable the shortcuts while a text/numeric/combo editor owns focus so
+    // arrows and letters keep their normal editing behaviour.
+    const auto updateHistoryShortcutAvailability =
+        [historyShortcuts](QWidget* focused) {
+            const bool editing = qobject_cast<QLineEdit*>(focused)
+                || qobject_cast<QAbstractSpinBox*>(focused)
+                || qobject_cast<QComboBox*>(focused);
+            for (auto* shortcut : historyShortcuts)
+                shortcut->setEnabled(!editing);
+        };
+    connect(qApp, &QApplication::focusChanged, this,
+            [updateHistoryShortcutAvailability](QWidget*, QWidget* focused) {
+                updateHistoryShortcutAvailability(focused);
+            });
+    updateHistoryShortcutAvailability(QApplication::focusWidget());
 
     auto* outputCard=new QFrame(side);
     outputCard->setObjectName(QStringLiteral("analysisCard"));
@@ -344,12 +407,64 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     linesTable_->setObjectName(QStringLiteral("analysisPvTable"));
     pvLayout->addWidget(linesTable_,1);
     outputLayout->addWidget(pvPanel,1);
-    sideLayout->addWidget(outputCard,1);
     statusLabel_=new QLabel(QStringLiteral("Load a position and choose an engine to begin."),this);
-    statusLabel_->setWordWrap(false);
-    statusLabel_->setFixedHeight(32);
+    statusLabel_->setWordWrap(true);
     statusLabel_->setObjectName(QStringLiteral("analysisStatus"));
-    root->addWidget(statusLabel_);
+    outputLayout->addWidget(statusLabel_);
+
+    // Keep engine controls and live engine output together in one focused panel.
+    auto* workspaceTabs = new QTabWidget(side);
+    workspaceTabs->setObjectName(QStringLiteral("analysisWorkspaceTabs"));
+
+    auto* enginesPage = new QWidget(workspaceTabs);
+    auto* enginesPageLayout = new QVBoxLayout(enginesPage);
+    enginesPageLayout->setContentsMargins(8, 8, 8, 8);
+    enginesPageLayout->setSpacing(10);
+    enginesPageLayout->addWidget(engineCard);
+    enginesPageLayout->addWidget(outputCard, 1);
+    workspaceTabs->addTab(enginesPage, QStringLiteral("Engines"));
+
+    auto* databasePage = new QWidget(workspaceTabs);
+    auto* databaseLayout = new QVBoxLayout(databasePage);
+    databaseLayout->setContentsMargins(16, 16, 16, 16);
+    auto* databaseHeading = new QLabel(QStringLiteral("Game database"), databasePage);
+    databaseHeading->setObjectName(QStringLiteral("analysisSectionTitle"));
+    auto* databaseNote = new QLabel(
+        QStringLiteral("Browse and manage imported and saved PGN games in ChessLab's Saved Games workspace."),
+        databasePage);
+    databaseNote->setObjectName(QStringLiteral("analysisInfoText"));
+    databaseNote->setWordWrap(true);
+    databaseLayout->addWidget(databaseHeading);
+    databaseLayout->addWidget(databaseNote);
+    databaseLayout->addStretch(1);
+    workspaceTabs->addTab(databasePage, QStringLiteral("Database"));
+
+    auto* annotatePage = new QWidget(workspaceTabs);
+    auto* annotateLayout = new QVBoxLayout(annotatePage);
+    annotateLayout->setContentsMargins(8, 8, 8, 8);
+    fenCard->setParent(annotatePage);
+    annotateLayout->addWidget(fenCard);
+    annotateLayout->addStretch(1);
+    workspaceTabs->addTab(annotatePage, QStringLiteral("Annotate"));
+
+    auto* infoPage = new QWidget(workspaceTabs);
+    auto* infoLayout = new QVBoxLayout(infoPage);
+    infoLayout->setContentsMargins(16, 16, 16, 16);
+    auto* infoHeading = new QLabel(QStringLiteral("About Analysis"), infoPage);
+    infoHeading->setObjectName(QStringLiteral("analysisSectionTitle"));
+    auto* infoText = new QLabel(
+        QStringLiteral("Analyse positions with UCI engines, compare principal variations, "
+                       "review move history, and work with PGN/FEN data. "
+                       "ChessLab keeps the board central while the analysis tools stay close at hand."),
+        infoPage);
+    infoText->setObjectName(QStringLiteral("analysisInfoText"));
+    infoText->setWordWrap(true);
+    infoLayout->addWidget(infoHeading);
+    infoLayout->addWidget(infoText);
+    infoLayout->addStretch(1);
+    workspaceTabs->addTab(infoPage, QStringLiteral("Info"));
+
+    sideLayout->addWidget(workspaceTabs, 1);
     connect(loadPositionButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::loadPosition);
     connect(importPgnButton_, &QPushButton::clicked,
             this, &AnalysisSessionWidget::importPgn);
@@ -1067,15 +1182,46 @@ void AnalysisSessionWidget::navigateHistory(int index)
 void AnalysisSessionWidget::refreshHistoryControls()
 {
     if (!moveList_) return;
-    moveList_->blockSignals(true);
-    moveList_->clear();
-    for (std::size_t i = 0; i < moveHistory_.size(); ++i) {
-        const QString prefix = (i % 2 == 0) ? QStringLiteral("%1. ").arg(i / 2 + 1)
-                                             : QStringLiteral("%1... ").arg(i / 2 + 1);
-        moveList_->addItem(prefix + QString::fromStdString(sanHistory_[i]));
+    QString scoreSheet = QStringLiteral(
+        "<html><head><style>"
+        "body{font-family:'Segoe UI';font-size:10pt;color:#E8E6E1;margin:0;}"
+        "table{border-collapse:collapse;width:100%;}"
+        "td{padding:5px 7px;border-bottom:1px solid #2E3238;}"
+        "td.number{width:34px;color:#7C7972;font-size:9pt;}"
+        "td.move{width:50%;}"
+        "a{color:#D8D5CE;text-decoration:none;font-weight:600;}"
+        "a:hover{color:#E5BD79;text-decoration:underline;}"
+        "a.current{color:#F3D69F;background:#493A25;padding:3px 6px;border-radius:4px;font-weight:700;}"
+        "</style></head><body><table>");
+    for (std::size_t i = 0; i < moveHistory_.size(); i += 2) {
+        const int moveNumber = static_cast<int>(i / 2) + 1;
+        const int whitePly = static_cast<int>(i) + 1;
+        const QString whiteSan = QString::fromStdString(sanHistory_[i]).toHtmlEscaped();
+        const QString whiteClass = historyIndex_ == whitePly
+            ? QStringLiteral("current") : QString();
+        scoreSheet += QStringLiteral(
+            "<tr><td class='number'>%1.</td><td class='move'>"
+            "<a name='ply_%2'></a><a class='%3' href='ply:%2'>%4</a></td>")
+            .arg(moveNumber).arg(whitePly).arg(whiteClass, whiteSan);
+
+        if (i + 1 < moveHistory_.size()) {
+            const int blackPly = static_cast<int>(i) + 2;
+            const QString blackSan = QString::fromStdString(sanHistory_[i + 1]).toHtmlEscaped();
+            const QString blackClass = historyIndex_ == blackPly
+                ? QStringLiteral("current") : QString();
+            scoreSheet += QStringLiteral(
+                "<td class='move'><a name='ply_%1'></a>"
+                "<a class='%2' href='ply:%1'>%3</a></td>")
+                .arg(blackPly).arg(blackClass, blackSan);
+        } else {
+            scoreSheet += QStringLiteral("<td class='move'></td>");
+        }
+        scoreSheet += QStringLiteral("</tr>");
     }
-    moveList_->setCurrentRow(historyIndex_ - 1);
-    moveList_->blockSignals(false);
+    scoreSheet += QStringLiteral("</table></body></html>");
+    moveList_->setHtml(scoreSheet);
+    if (historyIndex_ > 0)
+        moveList_->scrollToAnchor(QStringLiteral("ply_%1").arg(historyIndex_));
     previousMoveButton_->setEnabled(historyIndex_ > 0);
     nextMoveButton_->setEnabled(historyIndex_ + 1 < static_cast<int>(positionHistory_.size()));
     historyLabel_->setText(historyIndex_ == 0 ? QStringLiteral("Start")

@@ -296,6 +296,27 @@ QString workspaceStyleSheet()
         QSplitter::handle { background: #2E3238; width: 1px; }
         QSplitter::handle:hover { background: #3A3F47; }
 
+        QTabWidget#analysisWorkspaceTabs::pane {
+            background:#1E2024; border:1px solid #2E3238; border-radius:7px;
+            top:-1px;
+        }
+        QTabWidget#analysisWorkspaceTabs QTabBar::tab {
+            background:#17181B; color:#A6A29A; padding:9px 15px;
+            border:1px solid transparent; border-bottom:2px solid transparent;
+            min-width:72px; min-height:30px; margin-right:5px;
+        }
+        QTabWidget#analysisWorkspaceTabs QTabBar::tab:selected {
+            background:#1E2024; color:#E8E6E1;
+            border-bottom:2px solid #C9A25E;
+        }
+        QTabWidget#analysisWorkspaceTabs QTabBar::tab:hover:!selected {
+            background:#25282D; color:#E8E6E1;
+        }
+        QFrame#analysisMoveNavigation {
+            background:#1E2024; border:1px solid #2E3238; border-radius:7px;
+        }
+        QLabel#analysisInfoText { color:#A6A29A; font-size:10pt; line-height:1.5; }
+
         QTableWidget {
             background: transparent; color: #E8E6E1; border: 0;
             gridline-color: #2E3238; alternate-background-color: #151c25;
