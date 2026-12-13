@@ -18,6 +18,7 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QList>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QTableWidget>
