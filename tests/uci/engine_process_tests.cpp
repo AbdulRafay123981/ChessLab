@@ -3,22 +3,11 @@
 #include <QCoreApplication>
 #include <QEventLoop>
 #include <QTimer>
+#include <QThread>
 
 #include <cstdlib>
 #include <iostream>
 #include <string>
-
-namespace {
-
-bool waitFor(QEventLoop& loop, QTimer& timeout, int timeoutMs = 3000)
-{
-    timeout.start(timeoutMs);
-    loop.exec();
-    timeout.stop();
-    return timeout.isActive();
-}
-
-} // namespace
 
 int main(int argc, char* argv[])
 {
