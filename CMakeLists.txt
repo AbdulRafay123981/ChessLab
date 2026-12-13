@@ -43,6 +43,18 @@ target_include_directories(chesslab_match
         ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
+add_library(chesslab_games
+    src/games/game_record.cpp
+)
+target_include_directories(chesslab_games
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+target_link_libraries(chesslab_games
+    PUBLIC
+        chesslab_chess
+)
+
 add_library(chesslab_uci
     include/chesslab/uci/engine_process.hpp
     src/uci/engine_process.cpp
@@ -101,6 +113,7 @@ target_link_libraries(chesslab
         Qt6::Svg
         chesslab_chess
         chesslab_match
+        chesslab_games
         chesslab_uci
         chesslab_match_controller
 )
@@ -108,12 +121,14 @@ target_link_libraries(chesslab
 if(MSVC)
     target_compile_options(chesslab_chess PRIVATE /W4 /permissive-)
     target_compile_options(chesslab_match PRIVATE /W4 /permissive-)
+    target_compile_options(chesslab_games PRIVATE /W4 /permissive-)
     target_compile_options(chesslab_uci PRIVATE /W4 /permissive-)
     target_compile_options(chesslab_match_controller PRIVATE /W4 /permissive-)
     target_compile_options(chesslab PRIVATE /W4 /permissive-)
 else()
     target_compile_options(chesslab_chess PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(chesslab_match PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(chesslab_games PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(chesslab_uci PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(chesslab_match_controller PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(chesslab PRIVATE -Wall -Wextra -Wpedantic)
@@ -183,6 +198,22 @@ if(BUILD_TESTING)
         target_compile_options(chesslab_uci_tests PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(chesslab_match_controller_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
+
+    add_executable(chesslab_game_record_tests
+        tests/games/game_record_tests.cpp
+    )
+    target_link_libraries(chesslab_game_record_tests
+        PRIVATE
+            chesslab_games
+    )
+
+    if(MSVC)
+        target_compile_options(chesslab_game_record_tests PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(chesslab_game_record_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
+    add_test(NAME chesslab_game_record_tests COMMAND chesslab_game_record_tests)
 
     add_executable(chesslab_engine_registry_tests
         include/chesslab/engines/engine_registry.hpp
