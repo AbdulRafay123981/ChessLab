@@ -3,9 +3,11 @@
 #include "chesslab/ui/chess_board_widget.hpp"
 #include "chesslab/ui/workspace_layout.hpp"
 #include "chesslab/ui/workspace_style.hpp"
+#include "chesslab/games/pgn_codec.hpp"
 
 #include <QComboBox>
 #include <QFileDialog>
+#include <QFile>
 #include <QFileInfo>
 #include <QGridLayout>
 #include <QPainter>
@@ -99,8 +101,16 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     fenInput_->setText(QStringLiteral("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"));
     fenInput_->setFixedHeight(36);
     loadPositionButton_=new QPushButton(QStringLiteral("Load position"),fenCard);
-    loadPositionButton_->setFixedSize(132,36);
-    fenRow->addWidget(fenLabel); fenRow->addWidget(fenInput_,1); fenRow->addWidget(loadPositionButton_);
+    loadPositionButton_->setFixedSize(112,36);
+    importPgnButton_ = new QPushButton(QStringLiteral("Import PGN"), fenCard);
+    exportPgnButton_ = new QPushButton(QStringLiteral("Export PGN"), fenCard);
+    importPgnButton_->setFixedSize(94,36);
+    exportPgnButton_->setFixedSize(94,36);
+    fenRow->addWidget(fenLabel);
+    fenRow->addWidget(fenInput_,1);
+    fenRow->addWidget(loadPositionButton_);
+    fenRow->addWidget(importPgnButton_);
+    fenRow->addWidget(exportPgnButton_);
     auto* side = workspace->sidebar();
     auto* sideLayout = workspace->sidebarLayout();
 
@@ -309,6 +319,10 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     statusLabel_->setStyleSheet(QStringLiteral("color:#c9d1d9;background:#1a212c;border:1px solid #2a3340;border-radius:5px;padding:4px 10px;"));
     root->addWidget(statusLabel_);
     connect(loadPositionButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::loadPosition);
+    connect(importPgnButton_, &QPushButton::clicked,
+            this, &AnalysisSessionWidget::importPgn);
+    connect(exportPgnButton_, &QPushButton::clicked,
+            this, &AnalysisSessionWidget::exportPgn);
     loadPosition();
 }
 
@@ -341,6 +355,9 @@ void AnalysisSessionWidget::loadPosition()
     positionHistory_.clear();
     moveHistory_.clear();
     sanHistory_.clear();
+    gameRecord_ = std::make_unique<games::GameRecord>(variant, position_.fen());
+    historyNodes_.clear();
+    historyNodes_.push_back(gameRecord_->current());
     positionHistory_.push_back(position_);
     historyIndex_ = 0;
     refreshHistoryControls();
@@ -358,6 +375,118 @@ void AnalysisSessionWidget::loadPosition()
     npsValueLabel_->setText(QStringLiteral("—"));
     linesTable_->setRowCount(0);
     analysisLines_.clear();
+}
+
+void AnalysisSessionWidget::importPgn()
+{
+    const QString path = QFileDialog::getOpenFileName(
+        this, QStringLiteral("Import PGN"), QString(),
+        QStringLiteral("PGN files (*.pgn);;All files (*)"));
+    if (path.isEmpty())
+        return;
+
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QMessageBox::warning(this, QStringLiteral("Import PGN"),
+                             QStringLiteral("Could not open the selected file."));
+        return;
+    }
+    const QByteArray bytes = file.readAll();
+    auto parsed = games::PgnCodec::parse(
+        std::string_view(bytes.constData(), static_cast<std::size_t>(bytes.size())));
+    if (!parsed) {
+        QMessageBox::warning(this, QStringLiteral("Invalid PGN"),
+            QStringLiteral("%1\nAt character %2.")
+                .arg(QString::fromStdString(parsed.error))
+                .arg(parsed.errorOffset));
+        return;
+    }
+
+    gameRecord_ = std::move(parsed.record);
+    const int variantIndex = variantBox_->findData(
+        static_cast<int>(gameRecord_->variant()));
+    if (variantIndex >= 0) {
+        const QSignalBlocker blocker(variantBox_);
+        variantBox_->setCurrentIndex(variantIndex);
+    }
+
+    chess::Position start;
+    if (!start.loadFen(gameRecord_->root().fen, gameRecord_->variant())) {
+        QMessageBox::warning(this, QStringLiteral("Invalid PGN"),
+                             QStringLiteral("The imported starting position is invalid."));
+        return;
+    }
+    positionHistory_.clear();
+    moveHistory_.clear();
+    sanHistory_.clear();
+    historyNodes_.clear();
+    positionHistory_.push_back(start);
+    historyNodes_.push_back(const_cast<games::GameNode*>(&gameRecord_->root()));
+
+    chess::Position cursor = start;
+    for (const auto* node : gameRecord_->mainline()) {
+        if (!cursor.playUci(node->uciMove)) {
+            QMessageBox::warning(this, QStringLiteral("Invalid PGN"),
+                QStringLiteral("A stored mainline move could not be replayed."));
+            return;
+        }
+        moveHistory_.push_back(node->uciMove);
+        sanHistory_.push_back(node->sanMove);
+        positionHistory_.push_back(cursor);
+        historyNodes_.push_back(const_cast<games::GameNode*>(node));
+    }
+
+    historyIndex_ = static_cast<int>(positionHistory_.size()) - 1;
+    gameRecord_->setCurrent(historyNodes_.back());
+    position_ = positionHistory_.back();
+    lastMoveUci_ = moveHistory_.empty() ? std::string() : moveHistory_.back();
+    selectedSquare_ = -1;
+    boardWidget_->setSelectedSquare(-1, -1);
+    boardWidget_->setLegalMoveSquares({});
+    renderBoard(position_.fen());
+    boardWidget_->setLastMoveSquares(QPoint(-1, -1), QPoint(-1, -1));
+    if (lastMoveUci_.size() >= 4) {
+        const auto fileOf = [](char value) { return static_cast<int>(value - 'a'); };
+        const auto rankOf = [](char value) { return 8 - static_cast<int>(value - '0'); };
+        boardWidget_->setLastMoveSquares(
+            QPoint(fileOf(lastMoveUci_[0]), rankOf(lastMoveUci_[1])),
+            QPoint(fileOf(lastMoveUci_[2]), rankOf(lastMoveUci_[3])));
+    }
+    fenInput_->setText(QString::fromStdString(position_.fen()));
+    refreshHistoryControls();
+    evaluationLabel_->setText(QStringLiteral("—"));
+    depthLabel_->setText(QStringLiteral("—"));
+    nodesValueLabel_->setText(QStringLiteral("—"));
+    npsValueLabel_->setText(QStringLiteral("—"));
+    linesTable_->setRowCount(0);
+    analysisLines_.clear();
+    statusLabel_->setText(QStringLiteral("PGN imported. Variations and annotations are retained in the game record."));
+    if (engine_ && engine_->isRunning())
+        requestSearch();
+}
+
+void AnalysisSessionWidget::exportPgn()
+{
+    if (!gameRecord_) {
+        QMessageBox::information(this, QStringLiteral("Export PGN"),
+                                 QStringLiteral("There is no game record to export."));
+        return;
+    }
+    const QString path = QFileDialog::getSaveFileName(
+        this, QStringLiteral("Export PGN"), QStringLiteral("game.pgn"),
+        QStringLiteral("PGN files (*.pgn);;All files (*)"));
+    if (path.isEmpty())
+        return;
+
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        QMessageBox::warning(this, QStringLiteral("Export PGN"),
+                             QStringLiteral("Could not write to the selected file."));
+        return;
+    }
+    const auto pgn = games::PgnCodec::write(*gameRecord_);
+    file.write(pgn.data(), static_cast<qint64>(pgn.size()));
+    statusLabel_->setText(QStringLiteral("PGN exported."));
 }
 
 void AnalysisSessionWidget::toggleAnalysis()
