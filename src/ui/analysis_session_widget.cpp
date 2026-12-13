@@ -409,6 +409,8 @@ void AnalysisSessionWidget::importPgn()
         const QSignalBlocker blocker(variantBox_);
         variantBox_->setCurrentIndex(variantIndex);
     }
+    chess960IndexInput_->setEnabled(
+        gameRecord_->variant() == chess::Variant::Chess960);
 
     chess::Position start;
     if (!start.loadFen(gameRecord_->root().fen, gameRecord_->variant())) {
@@ -877,7 +879,31 @@ void AnalysisSessionWidget::handleBoardMoveRequested(int fromFile, int fromRank,
         positionHistory_.resize(static_cast<std::size_t>(historyIndex_ + 1));
         moveHistory_.resize(static_cast<std::size_t>(historyIndex_));
         sanHistory_.resize(static_cast<std::size_t>(historyIndex_));
+        historyNodes_.resize(static_cast<std::size_t>(historyIndex_ + 1));
     }
+    if (!gameRecord_)
+        gameRecord_ = std::make_unique<games::GameRecord>(
+            position_.variant(), positionHistory_.front().fen());
+    auto* parentNode = historyNodes_.empty() ? gameRecord_->current()
+        : historyNodes_[static_cast<std::size_t>(historyIndex_)];
+    auto* addedNode = gameRecord_->addMove(
+        chosen, san, position_.fen(), parentNode, true);
+    if (!addedNode) {
+        for (const auto& child : parentNode->children) {
+            if (child->uciMove == chosen) {
+                addedNode = child.get();
+                gameRecord_->setMainlineChild(parentNode, addedNode);
+                gameRecord_->setCurrent(addedNode);
+                break;
+            }
+        }
+    }
+    if (!addedNode) {
+        QMessageBox::warning(this, QStringLiteral("Game record"),
+                             QStringLiteral("The move could not be stored in the game record."));
+        return;
+    }
+    historyNodes_.push_back(addedNode);
     moveHistory_.push_back(chosen);
     sanHistory_.push_back(san);
     positionHistory_.push_back(position_);
@@ -912,6 +938,8 @@ void AnalysisSessionWidget::navigateHistory(int index)
     if (index < 0 || index >= static_cast<int>(positionHistory_.size())) return;
     historyIndex_ = index;
     position_ = positionHistory_[static_cast<std::size_t>(index)];
+    if (gameRecord_ && static_cast<std::size_t>(index) < historyNodes_.size())
+        gameRecord_->setCurrent(historyNodes_[static_cast<std::size_t>(index)]);
     lastMoveUci_ = index > 0 ? moveHistory_[static_cast<std::size_t>(index - 1)] : std::string();
     selectedSquare_ = -1;
     boardWidget_->setSelectedSquare(-1, -1);
