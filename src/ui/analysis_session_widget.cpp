@@ -505,7 +505,11 @@ void AnalysisSessionWidget::startAnalysis()
     waitingForReady_ = true;
     connect(engine_, &uci::EngineProcess::engineNameReceived, this,
             [this](const QString& name) { engineName_->setText(name); });
-    connect(engine_, &uci::EngineProcess::uciHandshakeCompleted, this, [this] {
+    connect(engine_, &uci::EngineProcess::uciHandshakeCompleted, this, [this, profile] {
+        for (auto it = profile.configuredOptions.cbegin();
+             it != profile.configuredOptions.cend(); ++it) {
+            engine_->setOption(it.key().toStdString(), it.value().toStdString());
+        }
         engine_->setOption("MultiPV", std::to_string(multiPvInput_->value()));
         if (engineSupportsChess960_)
             engine_->setOption("UCI_Chess960",
