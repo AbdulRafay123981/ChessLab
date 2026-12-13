@@ -140,6 +140,10 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     addEngineRow(QStringLiteral("WHITE"),whiteEngineBox_);
     addEngineRow(QStringLiteral("BLACK"),blackEngineBox_);
     refreshEngineChoices();
+    connect(whiteEngineBox_, qOverload<int>(&QComboBox::currentIndexChanged),
+            this, &MatchSessionWidget::refreshPlayerStrips);
+    connect(blackEngineBox_, qOverload<int>(&QComboBox::currentIndexChanged),
+            this, &MatchSessionWidget::refreshPlayerStrips);
     connect(registry_,&engines::EngineRegistry::profilesChanged,this,&MatchSessionWidget::refreshEngineChoices);
 
     auto* timeRow=new QHBoxLayout;
@@ -326,6 +330,7 @@ void MatchSessionWidget::renderBoard(const std::string& fen)
 void MatchSessionWidget::refreshEngineChoices()
 {
     const auto refill=[this](QComboBox* box) {
+        const QSignalBlocker blocker(box);
         const QString previous=box->currentData().toString();
         box->clear();
         for(const auto& profile:registry_->profiles()) box->addItem(profile.name,profile.id);
@@ -335,6 +340,21 @@ void MatchSessionWidget::refreshEngineChoices()
     };
     refill(whiteEngineBox_);
     refill(blackEngineBox_);
+    refreshPlayerStrips();
+}
+
+void MatchSessionWidget::refreshPlayerStrips()
+{
+    if (!whiteEngineBox_ || !blackEngineBox_ || !whitePlayerNameLabel_ || !blackPlayerNameLabel_)
+        return;
+    if (!whiteEngineBox_->isEnabled() || !blackEngineBox_->isEnabled())
+        return;
+    const auto displayName = [this](QComboBox* box) {
+        const auto* profile = registry_->find(box->currentData().toString());
+        return profile ? profile->name : QStringLiteral("No engine");
+    };
+    whitePlayerNameLabel_->setText(QStringLiteral("WHITE  ·  %1").arg(displayName(whiteEngineBox_)));
+    blackPlayerNameLabel_->setText(QStringLiteral("BLACK  ·  %1").arg(displayName(blackEngineBox_)));
 }
 
 match::TimeControl MatchSessionWidget::selectedTimeControl() const
@@ -671,6 +691,8 @@ void MatchSessionWidget::setMatchControlsEnabled(bool enabled)
             == static_cast<int>(chess::Variant::Chess960));
     startButton_->setEnabled(enabled);
     stopButton_->setEnabled(!enabled);
+    if (enabled)
+        refreshPlayerStrips();
 }
 
 void MatchSessionWidget::handleStateChanged(match::MatchState state)
