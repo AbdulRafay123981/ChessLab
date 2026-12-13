@@ -44,6 +44,8 @@ int main(int argc, char* argv[])
     QEventLoop loop;
     QTimer safetyTimeout;
     safetyTimeout.setSingleShot(true);
+    QObject::connect(&safetyTimeout, &QTimer::timeout,
+                     &loop, &QEventLoop::quit);
 
     bool handshakeTimedOut = false;
     QObject::connect(&engine, &chesslab::uci::EngineProcess::engineErrorOccurred,
@@ -127,7 +129,7 @@ int main(int argc, char* argv[])
         std::cerr << "FAILED: shutdown during active search did not complete cleanly.\n";
         return EXIT_FAILURE;
     }
-    std::cout << "Active-search shutdown test passed.\\n";
+    std::cout << "Active-search shutdown test passed.\n";
 
     // Exercise the Starting-state race: shutdown is requested immediately
     // after start(), before the QProcess::started callback is guaranteed.
@@ -145,7 +147,7 @@ int main(int argc, char* argv[])
     safetyTimeout.stop();
 
     if (!startupShutdownCompleted || engine.isRunning()) {
-        std::cerr << "FAILED: shutdown during process startup did not complete.\\n";
+        std::cerr << "FAILED: shutdown during process startup did not complete.\n";
         return EXIT_FAILURE;
     }
     std::cout << "Startup-race shutdown test passed.\\n";
