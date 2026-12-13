@@ -122,7 +122,7 @@ MainWindow::MainWindow(QWidget* parent)
     connect(matchWorkspace, &MatchSessionWidget::saveGameRequested, this,
             [this](const QString& pgnText) {
                 if (databases_->savePgnText(pgnText))
-                    statusBar()->showMessage(QStringLiteral("Match saved to the Saved Games library."), 5000);
+                    matchWorkspace->showStatusMessage(QStringLiteral("Match saved to the Saved Games library."));
                 else
                     QMessageBox::warning(this, QStringLiteral("Saved Games"),
                         QStringLiteral("The completed match could not be saved to the library."));
@@ -209,6 +209,7 @@ void MainWindow::navigate(int page)
         return;
     currentPage_ = page;
     pages_->setCurrentIndex(page);
+    statusBar()->setVisible(page >= 2);
     refreshNavigation();
     statusBar()->showMessage(
         QStringLiteral("%1 workspace").arg(navButtons_[page]->text()), 2500);

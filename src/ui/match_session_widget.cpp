@@ -620,6 +620,12 @@ void MatchSessionWidget::stopMatch()
     if (controller_) controller_->stop();
 }
 
+void MatchSessionWidget::showStatusMessage(const QString& message)
+{
+    if (statusLabel_)
+        statusLabel_->setText(message);
+}
+
 void MatchSessionWidget::refreshClocks()
 {
     if (!controller_) return;

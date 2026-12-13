@@ -25,6 +25,7 @@ class MatchSessionWidget final : public QWidget {
 
 public:
     explicit MatchSessionWidget(engines::EngineRegistry* registry, QWidget* parent = nullptr);
+    void showStatusMessage(const QString& message);
 
 signals:
     void openGameRequested(const QString& pgnText);
