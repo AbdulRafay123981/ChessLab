@@ -489,6 +489,7 @@ PgnParseResult PgnCodec::parse(std::string_view pgn)
 std::string PgnCodec::write(const GameRecord& record)
 {
     std::map<std::string, std::string> tags = record.tags();
+    tags.insert_or_assign("Result", record.result());
     if (record.variant() == chess::Variant::Chess960)
         tags.insert_or_assign("Variant", "Chess960");
     if (record.root().fen != chess::Position{}.fen()) {
