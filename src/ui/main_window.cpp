@@ -28,15 +28,15 @@ MainWindow::MainWindow(QWidget* parent)
     setWindowTitle(QStringLiteral("ChessLab"));
     setMinimumSize(1120, 720);
     setStyleSheet(QStringLiteral(R"(
-        QMainWindow, QWidget#centralwidget { background: #0f141b; color: #e6eaf0; }
-        QMenuBar { background: #141b24; color: #cbd5e1; border-bottom: 1px solid #303946; padding: 3px 6px; }
+        QMainWindow, QWidget#centralwidget { background: #17181B; color: #E8E6E1; }
+        QMenuBar { background: #1E2024; color: #E8E6E1; border-bottom: 1px solid #2E3238; padding: 3px 6px; }
         QMenuBar::item { padding: 6px 10px; background: transparent; border-radius: 4px; }
-        QMenuBar::item:selected { background: #263342; color: #ffffff; }
-        QMenu { background: #1a222d; color: #e6eaf0; border: 1px solid #394454; padding: 5px; }
+        QMenuBar::item:selected { background: #25282D; color: #ffffff; }
+        QMenu { background: #1E2024; color: #E8E6E1; border: 1px solid #3A3F47; padding: 5px; }
         QMenu::item { padding: 7px 28px 7px 24px; border-radius: 4px; }
-        QMenu::item:selected { background: #2b3b4c; }
-        QMenu::separator { height: 1px; background: #394454; margin: 5px 8px; }
-        QStatusBar { background: #111821; color: #9aa7b7; border-top: 1px solid #303946; }
+        QMenu::item:selected { background: #30291f; }
+        QMenu::separator { height: 1px; background: #3A3F47; margin: 5px 8px; }
+        QStatusBar { background: #131416; color: #A6A29A; border-top: 1px solid #2E3238; }
         QStatusBar::item { border: 0; }
     )"));
 
@@ -50,14 +50,14 @@ MainWindow::MainWindow(QWidget* parent)
     navigation->setObjectName(QStringLiteral("navigationRail"));
     navigation->setFixedWidth(208);
     navigation->setStyleSheet(QStringLiteral(
-        "QFrame#navigationRail{background:#111821;border-right:1px solid #303946;}"));
+        "QFrame#navigationRail{background:#131416;border-right:1px solid #2E3238;}"));
     auto* nav = new QVBoxLayout(navigation);
     nav->setContentsMargins(14, 18, 14, 16);
     nav->setSpacing(7);
 
     auto* brand = new QLabel(QStringLiteral("♞  ChessLab"), navigation);
     brand->setStyleSheet(QStringLiteral(
-        "font-size:17pt;font-weight:750;color:#f0f3f6;padding:4px 2px 18px;"));
+        "font-size:17pt;font-weight:750;color:#E8E6E1;padding:4px 2px 18px;"));
     nav->addWidget(brand);
 
     const QStringList labels = {
@@ -72,8 +72,8 @@ MainWindow::MainWindow(QWidget* parent)
         button->setIconSize(QSize(18, 18));
         button->setStyleSheet(QStringLiteral(
             "QPushButton{text-align:left;padding:0 12px;background:transparent;border:0;"
-            "border-radius:6px;color:#aeb8c5;font-size:10pt;}"
-            "QPushButton:hover{background:#202a36;color:#fff;}"
+            "border-radius:6px;color:#A6A29A;font-size:10pt;}"
+            "QPushButton:hover{background:#25282D;color:#fff;}"
             "QPushButton:checked{background:#29251e;color:#f0e5cf;"
             "border-left:3px solid #c9a25e;font-weight:650;}"));
         navButtons_[i] = button;
@@ -83,7 +83,7 @@ MainWindow::MainWindow(QWidget* parent)
 
     nav->addStretch(1);
     auto* footer = new QLabel(QStringLiteral("CHESSLAB  ·  0.1.0"), navigation);
-    footer->setStyleSheet(QStringLiteral("color:#657181;font-size:8pt;padding:4px;"));
+    footer->setStyleSheet(QStringLiteral("color:#7C7972;font-size:8pt;padding:4px;"));
     nav->addWidget(footer);
 
     pages_ = new QStackedWidget(central);
@@ -103,10 +103,10 @@ MainWindow::MainWindow(QWidget* parent)
         auto* layout = new QVBoxLayout(page);
         layout->setContentsMargins(32, 28, 32, 28);
         auto* heading = new QLabel(headingText, page);
-        heading->setStyleSheet(QStringLiteral("font-size:22pt;font-weight:700;color:#e6eaf0;"));
+        heading->setStyleSheet(QStringLiteral("font-size:22pt;font-weight:700;color:#E8E6E1;"));
         auto* description = new QLabel(detail, page);
         description->setWordWrap(true);
-        description->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:10pt;"));
+        description->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:10pt;"));
         layout->addWidget(heading);
         layout->addWidget(description);
         layout->addStretch(1);

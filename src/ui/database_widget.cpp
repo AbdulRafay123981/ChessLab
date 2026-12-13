@@ -48,31 +48,31 @@ DatabaseWidget::DatabaseWidget(QWidget* parent)
 {
     setObjectName(QStringLiteral("databaseWorkspace"));
     setStyleSheet(QStringLiteral(R"(
-        QWidget#databaseWorkspace { background:#0f141b; color:#e6eaf0; }
-        QFrame#libraryCard { background:#171f29; border:1px solid #303946; border-radius:9px; }
-        QPushButton { background:#263342; color:#e6eaf0; border:1px solid #465364;
+        QWidget#databaseWorkspace { background:#17181B; color:#E8E6E1; }
+        QFrame#libraryCard { background:#1E2024; border:1px solid #2E3238; border-radius:9px; }
+        QPushButton { background:#25282D; color:#E8E6E1; border:1px solid #3A3F47;
             border-radius:5px; padding:8px 14px; }
-        QPushButton:hover { background:#34465b; }
-        QPushButton:disabled { color:#657181; background:#1b2430; }
-        QListWidget { background:#111821; color:#d8dee8; border:1px solid #303946;
+        QPushButton:hover { background:#3A3021; }
+        QPushButton:disabled { color:#7C7972; background:#1b2430; }
+        QListWidget { background:#131416; color:#E8E6E1; border:1px solid #2E3238;
             border-radius:6px; padding:5px; }
-        QListWidget::item { padding:10px 8px; border-bottom:1px solid #263342; }
-        QListWidget::item:selected { background:#2b3b4c; color:#ffffff; }
+        QListWidget::item { padding:10px 8px; border-bottom:1px solid #25282D; }
+        QListWidget::item:selected { background:#30291f; color:#ffffff; }
         QLineEdit, QComboBox, QDateEdit {
-            background:#111821; color:#e6eaf0; border:1px solid #3a4655;
+            background:#131416; color:#E8E6E1; border:1px solid #3A3F47;
             border-radius:5px; padding:6px;
         }
-        QCheckBox { color:#cbd3dd; spacing:8px; }
+        QCheckBox { color:#E8E6E1; spacing:8px; }
         QCheckBox::indicator {
             width:16px; height:16px; border-radius:4px;
-            background:#111821; border:1px solid #596271;
+            background:#131416; border:1px solid #7C7972;
         }
         QCheckBox::indicator:hover { border-color:#c9a25e; }
         QCheckBox::indicator:checked {
             background:#c9a25e; border:1px solid #c9a25e;
         }
         QCheckBox::indicator:disabled {
-            background:#1b2430; border-color:#3a4655;
+            background:#1b2430; border-color:#3A3F47;
         }
     )"));
 
@@ -81,14 +81,14 @@ DatabaseWidget::DatabaseWidget(QWidget* parent)
     root->setSpacing(14);
 
     auto* heading = new QLabel(QStringLiteral("Saved Games"), this);
-    heading->setStyleSheet(QStringLiteral("font-size:22pt;font-weight:700;color:#f0f3f6;"));
+    heading->setStyleSheet(QStringLiteral("font-size:22pt;font-weight:700;color:#E8E6E1;"));
     root->addWidget(heading);
 
     auto* description = new QLabel(
         QStringLiteral("Keep your PGN games in one place. Open a saved game in Analysis, "
                        "or import another PGN file into your local ChessLab library."), this);
     description->setWordWrap(true);
-    description->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:10pt;"));
+    description->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:10pt;"));
     root->addWidget(description);
 
     auto* card = new QFrame(this);
@@ -157,7 +157,7 @@ DatabaseWidget::DatabaseWidget(QWidget* parent)
 
     auto* filterFooter = new QHBoxLayout;
     countLabel_ = new QLabel(card);
-    countLabel_->setStyleSheet(QStringLiteral("color:#9aa4b2;"));
+    countLabel_->setStyleSheet(QStringLiteral("color:#A6A29A;"));
     auto* clearButton = new QPushButton(QStringLiteral("Clear filters"), card);
     filterFooter->addWidget(countLabel_);
     filterFooter->addStretch(1);
@@ -173,7 +173,7 @@ DatabaseWidget::DatabaseWidget(QWidget* parent)
     emptyStateLabel_->setWordWrap(true);
     emptyStateLabel_->setMinimumHeight(180);
     emptyStateLabel_->setStyleSheet(QStringLiteral(
-        "color:#a6a29a;background:#111821;border:1px dashed #3a3f47;"
+        "color:#a6a29a;background:#131416;border:1px dashed #3a3f47;"
         "border-radius:7px;padding:24px;font-size:10pt;"));
     layout->addWidget(emptyStateLabel_);
     gamesList_ = new QListWidget(card);
