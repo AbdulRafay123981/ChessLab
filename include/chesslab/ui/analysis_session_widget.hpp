@@ -88,6 +88,7 @@ private:
     uci::EngineProcess* engine_ = nullptr;
     enum class SearchState { Idle, Starting, Searching, Stopping, Paused };
     SearchState searchState_ = SearchState::Idle;
+    std::string engineError_;
     bool waitingForReady_ = false;
     bool desiredSearching_ = false;
     bool restartAfterStop_ = false;
