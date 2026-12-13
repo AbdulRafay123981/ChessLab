@@ -131,6 +131,23 @@ void DatabaseWidget::importPgn()
     if (source.isEmpty())
         return;
 
+    QFile input(source);
+    if (!input.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                             QStringLiteral("Could not read the selected PGN file."));
+        return;
+    }
+    const QByteArray sourceBytes = input.readAll();
+    const auto validation = games::PgnCodec::parseMany(std::string_view(
+        sourceBytes.constData(), static_cast<std::size_t>(sourceBytes.size())));
+    if (!validation) {
+        QMessageBox::warning(this, QStringLiteral("Invalid PGN"),
+            QStringLiteral("%1\nAt character %2.")
+                .arg(QString::fromStdString(validation.error))
+                .arg(validation.errorOffset));
+        return;
+    }
+
     QDir directory;
     if (!directory.mkpath(libraryDirectory())) {
         QMessageBox::warning(this, QStringLiteral("Saved Games"),
