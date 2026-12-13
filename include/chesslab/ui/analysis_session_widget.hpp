@@ -56,6 +56,7 @@ private:
     void setBusy(bool busy);
     void showInfo(const uci::EngineInfo& info);
     void showError(const QString& message);
+    void updateEngineIndicator();
 
     QComboBox* engineBox_ = nullptr;
     QComboBox* variantBox_ = nullptr;
