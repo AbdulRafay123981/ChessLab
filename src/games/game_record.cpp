@@ -67,9 +67,14 @@ GameNode* GameRecord::addMove(std::string uciMove, std::string sanMove,
     if (!contains(parent))
         return nullptr;
 
-    chess::Position resultingPosition;
-    if (!resultingPosition.loadFen(resultingFen, variant_))
+    chess::Position parentPosition;
+    if (!parentPosition.loadFen(parent->fen, variant_)
+        || !parentPosition.isLegalUci(uciMove)
+        || parentPosition.sanUci(uciMove).empty()
+        || !parentPosition.playUci(uciMove)
+        || parentPosition.fen() != resultingFen) {
         return nullptr;
+    }
 
     const auto duplicate = std::find_if(
         parent->children.begin(), parent->children.end(),
@@ -199,11 +204,6 @@ bool GameRecord::contains(const GameNode* target) const noexcept
         return false;
     if (target == &root_)
         return true;
-
-    for (const auto& child : root_.children) {
-        if (child.get() == target)
-            return true;
-    }
 
     const auto visit = [target](const auto& self, const GameNode* node) -> bool {
         for (const auto& child : node->children) {
