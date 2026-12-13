@@ -11,6 +11,8 @@
 #include <QPixmap>
 #include <QSizePolicy>
 #include <QFont>
+#include <QTimer>
+#include <QElapsedTimer>
 #include <algorithm>
 namespace chesslab::ui {
 namespace {
@@ -35,6 +37,15 @@ ChessBoardWidget::ChessBoardWidget(QWidget* parent):QWidget(parent) {
     setMinimumSize(0,0);
     setFocusPolicy(Qt::StrongFocus);
     placement_=QStringLiteral("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR");
+    animationTimer_ = new QTimer(this);
+    animationTimer_->setInterval(16);
+    connect(animationTimer_, &QTimer::timeout, this, [this] {
+        if (animationClock_.elapsed() >= animationDurationMs_) {
+            animationTimer_->stop();
+            pieceAnimations_.clear();
+        }
+        update();
+    });
 }
 QSize ChessBoardWidget::sizeHint() const { return QSize(640, 640); }
 
@@ -193,7 +204,7 @@ void ChessBoardWidget::mouseReleaseEvent(QMouseEvent* event) {
 
 void ChessBoardWidget::setBoardStyle(const ChessBoardStyle& style) {
     style_ = style;
-    style_.pieceScale = std::clamp(style_.pieceScale, 0.60, 0.95);
+    style_.pieceScale = std::clamp(style_.pieceScale, 0.60, 1.08);
     style_.coordinateFontSize = std::clamp(style_.coordinateFontSize, 7, 16);
     update();
 }
@@ -208,7 +219,71 @@ void ChessBoardWidget::setFen(const std::string& fen) {
         for(const QChar token:rank) files+=token.isDigit()?token.digitValue():1;
         if(files!=8) return;
     }
-    placement_=placement; update();
+
+    const auto expandPlacement = [](const QString& value) {
+        QVector<QChar> squares(64, QChar('.'));
+        const auto rows = value.split(QLatin1Char('/'));
+        if (rows.size() != 8) return QVector<QChar>{};
+        for (int rank = 0; rank < 8; ++rank) {
+            int file = 0;
+            for (const QChar token : rows.at(rank)) {
+                if (token.isDigit()) {
+                    file += token.digitValue();
+                } else if (file < 8) {
+                    squares[rank * 8 + file] = token;
+                    ++file;
+                }
+            }
+        }
+        return squares;
+    };
+
+    pieceAnimations_.clear();
+    if (!placement_.isEmpty() && placement_ != placement) {
+        const QVector<QChar> before = expandPlacement(placement_);
+        const QVector<QChar> after = expandPlacement(placement);
+        QVector<QPoint> sources;
+        QVector<QPoint> destinations;
+        for (int square = 0; square < 64; ++square) {
+            if (before.at(square) != QLatin1Char('.')
+                && after.at(square) == QLatin1Char('.'))
+                sources.push_back(QPoint(square % 8, square / 8));
+            if (after.at(square) != QLatin1Char('.')
+                && before.at(square) != after.at(square))
+                destinations.push_back(QPoint(square % 8, square / 8));
+        }
+
+        QVector<bool> usedDestinations(destinations.size(), false);
+        for (const QPoint& source : sources) {
+            const QChar movingPiece = before.at(source.y() * 8 + source.x());
+            int destinationIndex = -1;
+            for (int i = 0; i < destinations.size(); ++i) {
+                if (!usedDestinations.at(i)
+                    && after.at(destinations.at(i).y() * 8 + destinations.at(i).x()) == movingPiece) {
+                    destinationIndex = i;
+                    break;
+                }
+            }
+            if (destinationIndex < 0) {
+                for (int i = 0; i < destinations.size(); ++i) {
+                    if (!usedDestinations.at(i)) {
+                        destinationIndex = i;
+                        break;
+                    }
+                }
+            }
+            if (destinationIndex >= 0) {
+                usedDestinations[destinationIndex] = true;
+                pieceAnimations_.push_back({movingPiece, source, destinations.at(destinationIndex)});
+            }
+        }
+        if (!pieceAnimations_.isEmpty()) {
+            animationClock_.restart();
+            animationTimer_->start();
+        }
+    }
+    placement_=placement;
+    update();
 }
 void ChessBoardWidget::paintEvent(QPaintEvent*) {
     QPainter painter(this);
@@ -254,12 +329,41 @@ void ChessBoardWidget::paintEvent(QPaintEvent*) {
             const int displayCol = flipped_ ? 7 - col : col;
             const int displayRow = flipped_ ? 7 - row : row;
             const QRectF square(left+displayCol*cell,top+displayRow*cell,cell,cell);
-            const qreal pieceSide=cell*style_.pieceScale;
-            const QRectF target(square.center().x()-pieceSide/2,
-                                square.center().y()-pieceSide/2,pieceSide,pieceSide);
-            const auto pixmap=piecePixmap(token);
-            if(!pixmap.isNull()) painter.drawPixmap(target,pixmap,pixmap.rect());
+            const bool animatingToSquare = std::any_of(
+                pieceAnimations_.cbegin(), pieceAnimations_.cend(),
+                [col, row](const PieceAnimation& animation) {
+                    return animation.to == QPoint(col, row);
+                });
+            if (!animatingToSquare) {
+                const qreal pieceSide=cell*style_.pieceScale;
+                const QRectF target(square.center().x()-pieceSide/2,
+                                    square.center().y()-pieceSide/2,pieceSide,pieceSide);
+                const auto pixmap=piecePixmap(token);
+                if(!pixmap.isNull()) painter.drawPixmap(target,pixmap,pixmap.rect());
+            }
             ++col;
+        }
+    }
+    if (!pieceAnimations_.isEmpty() && !dragging_) {
+        const qreal progress = std::clamp(
+            static_cast<qreal>(animationClock_.elapsed()) / animationDurationMs_, 0.0, 1.0);
+        // Smooth ease-in/ease-out motion feels closer to a native chess GUI.
+        const qreal eased = progress * progress * (3.0 - 2.0 * progress);
+        for (const PieceAnimation& animation : pieceAnimations_) {
+            const auto centerForSquare = [left, top, cell, this](const QPoint& square) {
+                const int displayCol = flipped_ ? 7 - square.x() : square.x();
+                const int displayRow = flipped_ ? 7 - square.y() : square.y();
+                return QPointF(left + (displayCol + 0.5) * cell,
+                               top + (displayRow + 0.5) * cell);
+            };
+            const QPointF from = centerForSquare(animation.from);
+            const QPointF to = centerForSquare(animation.to);
+            const QPointF center = from + (to - from) * eased;
+            const qreal pieceSide = cell * style_.pieceScale;
+            const QRectF target(center.x() - pieceSide / 2, center.y() - pieceSide / 2,
+                                pieceSide, pieceSide);
+            const auto pixmap = piecePixmap(animation.piece);
+            if (!pixmap.isNull()) painter.drawPixmap(target, pixmap, pixmap.rect());
         }
     }
     if (dragging_ && !draggedPiece_.isNull()) {

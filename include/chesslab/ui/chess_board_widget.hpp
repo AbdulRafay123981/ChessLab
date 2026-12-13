@@ -5,9 +5,11 @@
 #include <QSize>
 #include <QWidget>
 #include <QVector>
+#include <QElapsedTimer>
 
 class QMouseEvent;
 class QKeyEvent;
+class QTimer;
 
 #include <string>
 
@@ -21,7 +23,7 @@ struct ChessBoardStyle {
     QColor lightCoordinate{QStringLiteral("#795638")};
     QColor darkCoordinate{QStringLiteral("#f7ead7")};
     QColor border{QStringLiteral("#303946")};
-    qreal pieceScale = 0.90;
+    qreal pieceScale = 1.00;
     int coordinateFontSize = 10;
 };
 
@@ -59,6 +61,12 @@ protected:
     void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
+    struct PieceAnimation {
+        QChar piece;
+        QPoint from;
+        QPoint to;
+    };
+
     QString placement_;
     ChessBoardStyle style_;
     bool interactive_ = false;
@@ -75,6 +83,10 @@ private:
     int dragStartFile_ = -1;
     int dragStartRank_ = -1;
     QChar draggedPiece_;
+    QVector<PieceAnimation> pieceAnimations_;
+    QTimer* animationTimer_ = nullptr;
+    QElapsedTimer animationClock_;
+    int animationDurationMs_ = 180;
 };
 
 } // namespace chesslab::ui
