@@ -16,6 +16,8 @@ struct GameNode {
     std::string uciMove;
     std::string sanMove;
     std::string fen;
+    std::string comment;
+    std::vector<unsigned> nags;
     GameNode* parent = nullptr;
     std::vector<std::unique_ptr<GameNode>> children;
     GameNode* mainlineChild = nullptr;
