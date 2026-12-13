@@ -26,6 +26,9 @@ class MatchSessionWidget final : public QWidget {
 public:
     explicit MatchSessionWidget(engines::EngineRegistry* registry, QWidget* parent = nullptr);
 
+signals:
+    void openGameRequested(const QString& pgnText);
+
 private slots:
     void refreshEngineChoices();
     void startMatch();
@@ -45,6 +48,8 @@ private:
     void configureDepthLimit();
     void configureNodeLimit();
     void updateClockPreview();
+    void openFinishedGameInAnalysis();
+    void exportFinishedGame();
     [[nodiscard]] static QString formatClock(
         const std::optional<std::int64_t>& milliseconds);
 
@@ -73,6 +78,13 @@ private:
     QLabel* whiteInfoLabel_ = nullptr;
     QLabel* blackInfoLabel_ = nullptr;
     QTableWidget* moveTable_ = nullptr;
+    QPushButton* openAnalysisButton_ = nullptr;
+    QPushButton* exportPgnButton_ = nullptr;
+    QString finishedPgn_;
+    QString whiteEngineName_;
+    QString blackEngineName_;
+    chess::Variant matchVariant_ = chess::Variant::Standard;
+    std::string matchStartingFen_;
     ChessBoardWidget* boardWidget_ = nullptr;
     QTimer* displayTimer_ = nullptr;
     match::EngineMatchController* controller_ = nullptr;
