@@ -746,7 +746,7 @@ void AnalysisSessionWidget::startAnalysis()
                 desiredSearching_ = false;
                 statusLabel_->setText(QStringLiteral("Search finished. Best move: %1")
                                       .arg(QString::fromStdString(best.move)));
-                pauseResumeButton_->setText(QStringLiteral("▶  Resume"));
+                pauseResumeButton_->setText(QStringLiteral("Start analysis"));
                 setBusy(false);
             });
     connect(engine_, &uci::EngineProcess::engineErrorOccurred,
