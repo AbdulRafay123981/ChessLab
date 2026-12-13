@@ -1,0 +1,212 @@
+#include "chesslab/ui/database_widget.hpp"
+#include "chesslab/games/pgn_codec.hpp"
+
+#include <QDir>
+#include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QListWidget>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QStandardPaths>
+#include <QVBoxLayout>
+
+#include <string_view>
+
+namespace chesslab::ui {
+
+DatabaseWidget::DatabaseWidget(QWidget* parent)
+    : QWidget(parent)
+{
+    setObjectName(QStringLiteral("databaseWorkspace"));
+    setStyleSheet(QStringLiteral(R"(
+        QWidget#databaseWorkspace { background:#0f141b; color:#e6eaf0; }
+        QFrame#libraryCard { background:#171f29; border:1px solid #303946; border-radius:9px; }
+        QPushButton { background:#263342; color:#e6eaf0; border:1px solid #465364;
+            border-radius:5px; padding:8px 14px; }
+        QPushButton:hover { background:#34465b; }
+        QPushButton:disabled { color:#657181; background:#1b2430; }
+        QListWidget { background:#111821; color:#d8dee8; border:1px solid #303946;
+            border-radius:6px; padding:5px; }
+        QListWidget::item { padding:10px 8px; border-bottom:1px solid #263342; }
+        QListWidget::item:selected { background:#2b3b4c; color:#ffffff; }
+    )"));
+
+    auto* root = new QVBoxLayout(this);
+    root->setContentsMargins(28, 26, 28, 26);
+    root->setSpacing(14);
+
+    auto* heading = new QLabel(QStringLiteral("Saved Games"), this);
+    heading->setStyleSheet(QStringLiteral("font-size:22pt;font-weight:700;color:#f0f3f6;"));
+    root->addWidget(heading);
+
+    auto* description = new QLabel(
+        QStringLiteral("Keep your PGN games in one place. Open a saved game in Analysis, "
+                       "or import another PGN file into your local ChessLab library."), this);
+    description->setWordWrap(true);
+    description->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:10pt;"));
+    root->addWidget(description);
+
+    auto* card = new QFrame(this);
+    card->setObjectName(QStringLiteral("libraryCard"));
+    auto* layout = new QVBoxLayout(card);
+    layout->setContentsMargins(16, 16, 16, 16);
+    layout->setSpacing(12);
+
+    auto* toolbar = new QHBoxLayout;
+    auto* importButton = new QPushButton(QStringLiteral("Import PGN"), card);
+    openButton_ = new QPushButton(QStringLiteral("Open in Analysis"), card);
+    deleteButton_ = new QPushButton(QStringLiteral("Delete"), card);
+    auto* refreshButton = new QPushButton(QStringLiteral("Refresh"), card);
+    toolbar->addWidget(importButton);
+    toolbar->addStretch(1);
+    toolbar->addWidget(openButton_);
+    toolbar->addWidget(deleteButton_);
+    toolbar->addWidget(refreshButton);
+    layout->addLayout(toolbar);
+
+    gamesList_ = new QListWidget(card);
+    gamesList_->setMinimumHeight(360);
+    layout->addWidget(gamesList_, 1);
+    root->addWidget(card, 1);
+
+    connect(importButton, &QPushButton::clicked, this, &DatabaseWidget::importPgn);
+    connect(openButton_, &QPushButton::clicked, this, &DatabaseWidget::openSelected);
+    connect(deleteButton_, &QPushButton::clicked, this, &DatabaseWidget::deleteSelected);
+    connect(refreshButton, &QPushButton::clicked, this, &DatabaseWidget::refreshGames);
+    connect(gamesList_, &QListWidget::itemDoubleClicked,
+            this, [this] { openSelected(); });
+    connect(gamesList_, &QListWidget::currentRowChanged, this, [this](int row) {
+        const bool selected = row >= 0;
+        openButton_->setEnabled(selected);
+        deleteButton_->setEnabled(selected);
+    });
+
+    refreshGames();
+}
+
+QString DatabaseWidget::libraryDirectory() const
+{
+    return QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
+        + QStringLiteral("/games");
+}
+
+void DatabaseWidget::importPgn()
+{
+    const QString source = QFileDialog::getOpenFileName(
+        this, QStringLiteral("Import PGN"), QString(),
+        QStringLiteral("PGN files (*.pgn);;All files (*)"));
+    if (source.isEmpty())
+        return;
+
+    QDir directory;
+    if (!directory.mkpath(libraryDirectory())) {
+        QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                             QStringLiteral("Could not create the ChessLab game library."));
+        return;
+    }
+
+    const QFileInfo sourceInfo(source);
+    QString destination = libraryDirectory() + QLatin1Char('/')
+        + sourceInfo.fileName();
+    if (QFileInfo(destination).absoluteFilePath()
+        == sourceInfo.absoluteFilePath()) {
+        refreshGames();
+        return;
+    }
+
+    const QString baseName = sourceInfo.completeBaseName();
+    const QString suffix = sourceInfo.suffix().isEmpty()
+        ? QStringLiteral("pgn") : sourceInfo.suffix();
+    int copyIndex = 2;
+    while (QFileInfo::exists(destination)) {
+        destination = libraryDirectory() + QLatin1Char('/')
+            + QStringLiteral("%1 (%2).%3").arg(baseName).arg(copyIndex++).arg(suffix);
+    }
+
+    if (!QFile::copy(source, destination)) {
+        QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                             QStringLiteral("The PGN file could not be copied into the library."));
+        return;
+    }
+    refreshGames();
+}
+
+void DatabaseWidget::openSelected()
+{
+    const auto* item = gamesList_->currentItem();
+    if (!item)
+        return;
+    emit openGameRequested(item->data(Qt::UserRole).toString());
+}
+
+void DatabaseWidget::deleteSelected()
+{
+    const auto* item = gamesList_->currentItem();
+    if (!item)
+        return;
+    const QString path = item->data(Qt::UserRole).toString();
+    const auto answer = QMessageBox::question(
+        this, QStringLiteral("Delete saved game"),
+        QStringLiteral("Remove '%1' from the ChessLab library?")
+            .arg(QFileInfo(path).fileName()));
+    if (answer != QMessageBox::Yes)
+        return;
+    if (!QFile::remove(path)) {
+        QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                             QStringLiteral("The selected file could not be deleted."));
+        return;
+    }
+    refreshGames();
+}
+
+void DatabaseWidget::refreshGames()
+{
+    gamesList_->clear();
+    QDir directory(libraryDirectory());
+    if (!directory.exists()) {
+        directory.mkpath(QStringLiteral("."));
+    }
+    const auto files = directory.entryInfoList(
+        {QStringLiteral("*.pgn")}, QDir::Files, QDir::Name);
+    for (const auto& fileInfo : files) {
+        QString description = fileInfo.fileName();
+        QFile file(fileInfo.absoluteFilePath());
+        if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            const QByteArray bytes = file.readAll();
+            auto parsed = games::PgnCodec::parse(std::string_view(
+                bytes.constData(), static_cast<std::size_t>(bytes.size())));
+            if (parsed) {
+                const auto& tags = parsed.record->tags();
+                const auto tag = [&tags](const char* name) {
+                    const auto it = tags.find(name);
+                    return it == tags.end() ? QString() : QString::fromStdString(it->second);
+                };
+                const QString white = tag("White").isEmpty()
+                    ? QStringLiteral("White") : tag("White");
+                const QString black = tag("Black").isEmpty()
+                    ? QStringLiteral("Black") : tag("Black");
+                QString details = QStringLiteral("%1 vs %2").arg(white, black);
+                if (!tag("Event").isEmpty())
+                    details += QStringLiteral("  ·  ") + tag("Event");
+                if (!tag("Date").isEmpty())
+                    details += QStringLiteral("  ·  ") + tag("Date");
+                details += QStringLiteral("  ·  %1  ·  %2 plies")
+                    .arg(QString::fromStdString(parsed.record->result()))
+                    .arg(parsed.record->mainline().size());
+                description = details;
+            } else {
+                description += QStringLiteral("  ·  Could not parse PGN");
+            }
+        }
+        auto* item = new QListWidgetItem(description, gamesList_);
+        item->setData(Qt::UserRole, fileInfo.absoluteFilePath());
+        item->setToolTip(fileInfo.absoluteFilePath());
+    }
+    openButton_->setEnabled(false);
+    deleteButton_->setEnabled(false);
+}
+
+} // namespace chesslab::ui
