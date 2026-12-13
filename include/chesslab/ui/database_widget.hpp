@@ -13,6 +13,7 @@ class DatabaseWidget final : public QWidget {
 
 public:
     explicit DatabaseWidget(QWidget* parent = nullptr);
+    [[nodiscard]] bool savePgnText(const QString& pgnText);
 
 signals:
     void openGameRequested(const QString& path);

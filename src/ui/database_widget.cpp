@@ -12,6 +12,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QStandardPaths>
+#include <QSaveFile>
 #include <QVBoxLayout>
 
 #include <string_view>
@@ -92,6 +93,34 @@ QString DatabaseWidget::libraryDirectory() const
 {
     return QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
         + QStringLiteral("/games");
+}
+
+bool DatabaseWidget::savePgnText(const QString& pgnText)
+{
+    const QByteArray bytes = pgnText.toUtf8();
+    auto parsed = games::PgnCodec::parse(std::string_view(
+        bytes.constData(), static_cast<std::size_t>(bytes.size())));
+    if (!parsed || bytes.isEmpty())
+        return false;
+
+    QDir directory;
+    if (!directory.mkpath(libraryDirectory()))
+        return false;
+
+    const QString basePath = libraryDirectory() + QStringLiteral("/engine-match");
+    QString path = basePath + QStringLiteral(".pgn");
+    int suffix = 2;
+    while (QFileInfo::exists(path))
+        path = basePath + QStringLiteral(" (%1).pgn").arg(suffix++);
+
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)
+        || file.write(bytes) != bytes.size()
+        || !file.commit())
+        return false;
+
+    refreshGames();
+    return true;
 }
 
 void DatabaseWidget::importPgn()

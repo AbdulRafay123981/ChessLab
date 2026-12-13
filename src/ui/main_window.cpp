@@ -12,6 +12,7 @@
 #include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QSettings>
 #include <QStackedWidget>
@@ -95,7 +96,13 @@ MainWindow::MainWindow(QWidget* parent)
     pages_ = new QStackedWidget(central);
     analysis_ = new AnalysisSessionWidget(&registry_, pages_);
     pages_->addWidget(analysis_);
-    pages_->addWidget(new MatchSessionWidget(&registry_, pages_));
+    auto* matchWorkspace = new MatchSessionWidget(&registry_, pages_);
+    pages_->addWidget(matchWorkspace);
+    connect(matchWorkspace, &MatchSessionWidget::openGameRequested, this,
+            [this](const QString& pgnText) {
+                if (analysis_->loadPgnText(pgnText))
+                    navigate(0);
+            });
     pages_->addWidget(new EngineLibraryWidget(&registry_, pages_));
 
     const auto makePlaceholder = [this](const QString& headingText, const QString& detail) {
@@ -118,6 +125,14 @@ MainWindow::MainWindow(QWidget* parent)
             [this](const QString& path) {
                 if (analysis_->loadPgnFile(path))
                     navigate(0);
+            });
+    connect(matchWorkspace, &MatchSessionWidget::saveGameRequested, this,
+            [this](const QString& pgnText) {
+                if (databases_->savePgnText(pgnText))
+                    statusBar()->showMessage(QStringLiteral("Match saved to the Saved Games library."), 5000);
+                else
+                    QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                        QStringLiteral("The completed match could not be saved to the library."));
             });
     pages_->addWidget(makePlaceholder(QStringLiteral("Settings"),
         QStringLiteral("Application-wide preferences will live here, including board appearance and default engine behaviour.")));

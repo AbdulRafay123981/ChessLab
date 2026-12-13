@@ -3,12 +3,15 @@
 #include "chesslab/ui/chess_board_widget.hpp"
 #include "chesslab/ui/workspace_layout.hpp"
 #include "chesslab/ui/workspace_style.hpp"
+#include "chesslab/games/game_record.hpp"
+#include "chesslab/games/pgn_codec.hpp"
 
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QFileDialog>
+#include <QFile>
 #include <QFileInfo>
 #include <QGridLayout>
 #include <QGroupBox>
@@ -232,7 +235,24 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     moveTable_->verticalHeader()->setDefaultSectionSize(28);
     moveTable_->setMinimumHeight(150);
     movesLayout->addWidget(moveTable_);
+    auto* matchGameActions = new QHBoxLayout;
+    openAnalysisButton_ = new QPushButton(QStringLiteral("Open in Analysis"), moves);
+    exportPgnButton_ = new QPushButton(QStringLiteral("Export PGN"), moves);
+    saveLibraryButton_ = new QPushButton(QStringLiteral("Save to Library"), moves);
+    openAnalysisButton_->setEnabled(false);
+    exportPgnButton_->setEnabled(false);
+    saveLibraryButton_->setEnabled(false);
+    matchGameActions->addWidget(openAnalysisButton_, 1);
+    matchGameActions->addWidget(exportPgnButton_, 1);
+    matchGameActions->addWidget(saveLibraryButton_, 1);
+    movesLayout->addLayout(matchGameActions);
     sideLayout->addWidget(moves,1);
+    connect(openAnalysisButton_, &QPushButton::clicked,
+            this, &MatchSessionWidget::openFinishedGameInAnalysis);
+    connect(exportPgnButton_, &QPushButton::clicked,
+            this, &MatchSessionWidget::exportFinishedGame);
+    connect(saveLibraryButton_, &QPushButton::clicked,
+            this, &MatchSessionWidget::saveFinishedGameToLibrary);
 
     statusLabel_=new QLabel(QStringLiteral("Choose an engine for each side, then start a match."),this);
     statusLabel_->setWordWrap(false); statusLabel_->setFixedHeight(32);
@@ -490,6 +510,12 @@ void MatchSessionWidget::startMatch()
     }
     const auto whiteProfileCopy=*whiteProfile;
     const auto blackProfileCopy=*blackProfile;
+    finishedPgn_.clear();
+    openAnalysisButton_->setEnabled(false);
+    exportPgnButton_->setEnabled(false);
+    saveLibraryButton_->setEnabled(false);
+    whiteEngineName_ = whiteProfileCopy.name;
+    blackEngineName_ = blackProfileCopy.name;
 
     if (controller_) {
         delete controller_;
@@ -514,10 +540,12 @@ void MatchSessionWidget::startMatch()
     if (timeControlBox_->currentIndex() == 8) config.depthLimit = depthLimit_;
     if (timeControlBox_->currentIndex() == 9) config.nodeLimit = nodeLimit_;
     config.variant = static_cast<chess::Variant>(variantBox_->currentData().toInt());
+    matchVariant_ = config.variant;
     if (config.variant == chess::Variant::Chess960) {
         config.startingFen = chess::Position::chess960StartingXfen(
             chess960IndexBox_->value());
     }
+    matchStartingFen_ = config.startingFen;
     whitePlayerNameLabel_->setText(QStringLiteral("WHITE  ·  %1").arg(whiteProfileCopy.name));
     blackPlayerNameLabel_->setText(QStringLiteral("BLACK  ·  %1").arg(blackProfileCopy.name));
     updatePlayerStrips(match::Side::White);
@@ -660,10 +688,20 @@ void MatchSessionWidget::handleStateChanged(match::MatchState state)
 void MatchSessionWidget::handleMatchFinished(const match::MatchResult& result)
 {
     QString outcome;
+    QString pgnResult = QStringLiteral("*");
     switch (result.outcome) {
-    case chess::GameOutcome::WhiteWins: outcome = QStringLiteral("White wins"); break;
-    case chess::GameOutcome::BlackWins: outcome = QStringLiteral("Black wins"); break;
-    case chess::GameOutcome::Draw: outcome = QStringLiteral("Draw"); break;
+    case chess::GameOutcome::WhiteWins:
+        outcome = QStringLiteral("White wins");
+        pgnResult = QStringLiteral("1-0");
+        break;
+    case chess::GameOutcome::BlackWins:
+        outcome = QStringLiteral("Black wins");
+        pgnResult = QStringLiteral("0-1");
+        break;
+    case chess::GameOutcome::Draw:
+        outcome = QStringLiteral("Draw");
+        pgnResult = QStringLiteral("1/2-1/2");
+        break;
     case chess::GameOutcome::Ongoing: outcome = QStringLiteral("Match ended"); break;
     case chess::GameOutcome::NoResult: outcome = QStringLiteral("No result"); break;
     }
@@ -679,10 +717,75 @@ void MatchSessionWidget::handleMatchFinished(const match::MatchResult& result)
     case match::MatchEndReason::FivefoldRepetition: ending = QStringLiteral("Fivefold repetition"); break;
     case match::MatchEndReason::Timeout: ending = QStringLiteral("Time expired"); break;
     }
-    statusLabel_->setText(QStringLiteral("%1  ·  %2  ·  %3 moves")
-        .arg(outcome, ending).arg(result.moves.size()));
+
+    finishedPgn_.clear();
+    QString recordWarning;
+    games::GameRecord record(matchVariant_, matchStartingFen_);
+    record.setTag("Event", "ChessLab Engine Match");
+    record.setTag("White", whiteEngineName_.toStdString());
+    record.setTag("Black", blackEngineName_.toStdString());
+    record.setTag("Result", pgnResult.toStdString());
+    record.setTag("Termination", ending.toStdString());
+
+    chess::Position replay;
+    const bool validStart = matchStartingFen_.empty()
+        ? true : replay.loadFen(matchStartingFen_, matchVariant_);
+    bool validRecord = validStart;
+    for (const auto& move : result.moves) {
+        if (!validRecord)
+            break;
+        const auto san = replay.sanUci(move);
+        if (san.empty() || !replay.playUci(move)
+            || !record.addMove(move, san, replay.fen())) {
+            validRecord = false;
+            break;
+        }
+    }
+    if (validRecord && record.setResult(pgnResult.toStdString())) {
+        finishedPgn_ = QString::fromStdString(games::PgnCodec::write(record));
+        openAnalysisButton_->setEnabled(true);
+        exportPgnButton_->setEnabled(true);
+        saveLibraryButton_->setEnabled(true);
+    } else {
+        recordWarning = QStringLiteral("  ·  PGN record unavailable");
+    }
+
+    statusLabel_->setText(QStringLiteral("%1  ·  %2  ·  %3 moves%4")
+        .arg(outcome, ending).arg(result.moves.size()).arg(recordWarning));
     renderBoard(result.finalFen);
     refreshClocks();
+}
+
+void MatchSessionWidget::openFinishedGameInAnalysis()
+{
+    if (!finishedPgn_.isEmpty())
+        emit openGameRequested(finishedPgn_);
+}
+
+void MatchSessionWidget::exportFinishedGame()
+{
+    if (finishedPgn_.isEmpty())
+        return;
+    const QString path = QFileDialog::getSaveFileName(
+        this, QStringLiteral("Export match PGN"), QStringLiteral("engine-match.pgn"),
+        QStringLiteral("PGN files (*.pgn);;All files (*)"));
+    if (path.isEmpty())
+        return;
+    QFile file(path);
+    const QByteArray bytes = finishedPgn_.toUtf8();
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)
+        || file.write(bytes) != bytes.size()) {
+        QMessageBox::warning(this, QStringLiteral("Export PGN"),
+                             QStringLiteral("The match PGN could not be written."));
+        return;
+    }
+    statusLabel_->setText(QStringLiteral("Match PGN exported."));
+}
+
+void MatchSessionWidget::saveFinishedGameToLibrary()
+{
+    if (!finishedPgn_.isEmpty())
+        emit saveGameRequested(finishedPgn_);
 }
 
 void MatchSessionWidget::handleError(const QString& message)
