@@ -421,8 +421,9 @@ void writeLine(std::ostringstream& out, const GameNode* first,
         const auto fen = node->parent->fen;
         std::istringstream fenStream(fen);
         std::string placement, active, castling, ep;
+        unsigned halfmove = 0;
         unsigned fullmove = 1;
-        fenStream >> placement >> active >> castling >> ep >> fullmove;
+        fenStream >> placement >> active >> castling >> ep >> halfmove >> fullmove;
         if (before.whiteToMove())
             out << fullmove << ". ";
         else if (firstInLine)
