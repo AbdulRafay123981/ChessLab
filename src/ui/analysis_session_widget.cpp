@@ -355,35 +355,52 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     statusLabel_->setWordWrap(true);
     statusLabel_->setObjectName(QStringLiteral("analysisStatus"));
 
+    // Primary workspace tabs mirror the reference's broad navigation structure.
     auto* workspaceTabs = new QTabWidget(side);
     workspaceTabs->setObjectName(QStringLiteral("analysisWorkspaceTabs"));
+
+    // Analysis is the main working view: live engine output above the move list.
     auto* analysisPage = new QWidget(workspaceTabs);
     auto* analysisPageLayout = new QVBoxLayout(analysisPage);
-    analysisPageLayout->setContentsMargins(8, 8, 8, 8);
-    analysisPageLayout->setSpacing(0);
+    analysisPageLayout->setContentsMargins(6, 6, 6, 6);
+    analysisPageLayout->setSpacing(8);
 
     auto* analysisSections = new QTabWidget(analysisPage);
     analysisSections->setObjectName(QStringLiteral("analysisSectionTabs"));
     analysisSections->setTabPosition(QTabWidget::East);
+    analysisSections->setDocumentMode(true);
     analysisSections->addTab(engineCard, QStringLiteral("Engines"));
     analysisSections->addTab(outputCard, QStringLiteral("Report"));
 
     auto* logsPage = new QWidget(analysisSections);
     auto* logsLayout = new QVBoxLayout(logsPage);
     logsLayout->setContentsMargins(12, 12, 12, 12);
-    auto* logsHeading = new QLabel(QStringLiteral("Session status"), logsPage);
+    auto* logsHeading = new QLabel(QStringLiteral("Session log"), logsPage);
     logsHeading->setObjectName(QStringLiteral("analysisSectionTitle"));
     logsLayout->addWidget(logsHeading);
     logsLayout->addWidget(statusLabel_);
     logsLayout->addStretch(1);
     analysisSections->addTab(logsPage, QStringLiteral("Logs"));
-    analysisPageLayout->addWidget(analysisSections);
+
+    // Report is the default panel; engine configuration and logs stay one tab away.
+    analysisSections->setCurrentWidget(outputCard);
+    analysisPageLayout->addWidget(analysisSections, 3);
+    analysisPageLayout->addWidget(historyCard, 2);
     workspaceTabs->addTab(analysisPage, QStringLiteral("Analysis"));
 
     auto* databasePage = new QWidget(workspaceTabs);
     auto* databaseLayout = new QVBoxLayout(databasePage);
-    databaseLayout->setContentsMargins(8, 8, 8, 8);
-    databaseLayout->addWidget(historyCard);
+    databaseLayout->setContentsMargins(16, 16, 16, 16);
+    auto* databaseHeading = new QLabel(QStringLiteral("Game database"), databasePage);
+    databaseHeading->setObjectName(QStringLiteral("analysisSectionTitle"));
+    auto* databaseNote = new QLabel(
+        QStringLiteral("Browse and manage imported and saved PGN games in ChessLab's Saved Games workspace."),
+        databasePage);
+    databaseNote->setObjectName(QStringLiteral("analysisInfoText"));
+    databaseNote->setWordWrap(true);
+    databaseLayout->addWidget(databaseHeading);
+    databaseLayout->addWidget(databaseNote);
+    databaseLayout->addStretch(1);
     workspaceTabs->addTab(databasePage, QStringLiteral("Database"));
 
     auto* annotatePage = new QWidget(workspaceTabs);
@@ -397,12 +414,12 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     auto* infoPage = new QWidget(workspaceTabs);
     auto* infoLayout = new QVBoxLayout(infoPage);
     infoLayout->setContentsMargins(16, 16, 16, 16);
-    auto* infoHeading = new QLabel(QStringLiteral("About this workspace"), infoPage);
+    auto* infoHeading = new QLabel(QStringLiteral("About Analysis"), infoPage);
     infoHeading->setObjectName(QStringLiteral("analysisSectionTitle"));
     auto* infoText = new QLabel(
-        QStringLiteral("Analyse positions with UCI engines, review principal variations, "
-                       "browse your move history, and load or export PGN/FEN data. "
-                       "ChessLab keeps these tools in focused panels so the board remains central."),
+        QStringLiteral("Analyse positions with UCI engines, compare principal variations, "
+                       "review move history, and work with PGN/FEN data. "
+                       "ChessLab keeps the board central while the analysis tools stay close at hand."),
         infoPage);
     infoText->setObjectName(QStringLiteral("analysisInfoText"));
     infoText->setWordWrap(true);
