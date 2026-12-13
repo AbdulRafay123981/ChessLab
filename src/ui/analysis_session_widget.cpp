@@ -352,10 +352,6 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     pvLayout->addWidget(linesTable_,1);
     outputLayout->addWidget(pvPanel,1);
     statusLabel_=new QLabel(QStringLiteral("Load a position and choose an engine to begin."),this);
-    statusLabel_->setWordWrap(false);
-    statusLabel_->setFixedHeight(32);
-    statusLabel_->setObjectName(QStringLiteral("analysisStatus"));
-    statusLabel_=new QLabel(QStringLiteral("Load a position and choose an engine to begin."),this);
     statusLabel_->setWordWrap(true);
     statusLabel_->setObjectName(QStringLiteral("analysisStatus"));
 
