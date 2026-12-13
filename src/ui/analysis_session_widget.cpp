@@ -20,7 +20,10 @@
 #include <QLabel>
 #include <QList>
 #include <QLineEdit>
-#include <QListWidget>
+#include <QTextBrowser>
+#include <QShortcut>
+#include <QKeySequence>
+#include <QAbstractSpinBox>
 #include <QTableWidget>
 #include <QTabWidget>
 #include <QStackedWidget>
@@ -31,6 +34,7 @@
 #include <QMessageBox>
 #include <QInputDialog>
 #include <QSignalBlocker>
+#include <QUrl>
 #include <QPushButton>
 #include <QSizePolicy>
 #include <QSpinBox>
@@ -39,6 +43,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <functional>
 #include <iterator>
 #include <utility>
 
@@ -240,10 +245,18 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     historyTitle->setObjectName(QStringLiteral("analysisSectionTitle"));
     historyTitle->setStyleSheet(QStringLiteral("font-size:10pt;font-weight:650;color:#E8E6E1;"));
     historyLayout->addWidget(historyTitle);
-    moveList_ = new QListWidget(historyCard);
-    moveList_->setMinimumHeight(90);
-    moveList_->setMaximumHeight(150);
+    moveList_ = new QTextBrowser(historyCard);
+    moveList_->setMinimumHeight(96);
+    moveList_->setMaximumHeight(164);
     moveList_->setObjectName(QStringLiteral("analysisMoveList"));
+    moveList_->setOpenLinks(false);
+    moveList_->setOpenExternalLinks(false);
+    moveList_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    moveList_->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    moveList_->setFrameShape(QFrame::NoFrame);
+    moveList_->setStyleSheet(QStringLiteral(
+        "QTextBrowser#analysisMoveList { background:transparent; border:0; "
+        "color:#E8E6E1; padding:4px; selection-background-color:#6A5433; }"));
     historyLayout->addWidget(moveList_);
     historyLayout->addSpacing(3);
     auto* continuationLabel = new QLabel(QStringLiteral("CONTINUATIONS"), historyCard);
@@ -283,8 +296,36 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     connect(previousMoveButton_, &QPushButton::clicked, this, [this] { navigateHistory(historyIndex_ - 1); });
     connect(nextMoveButton_, &QPushButton::clicked, this, [this] { navigateHistory(historyIndex_ + 1); });
     connect(lastMoveButton, &QPushButton::clicked, this, [this] { navigateHistory(static_cast<int>(positionHistory_.size()) - 1); });
-    connect(moveList_, &QListWidget::currentRowChanged, this, [this](int row) {
-        if (row >= 0) navigateHistory(row + 1);
+    connect(moveList_, &QTextBrowser::anchorClicked, this, [this](const QUrl& url) {
+        if (url.scheme() != QStringLiteral("ply")) return;
+        bool validPly = false;
+        const int ply = url.path().toInt(&validPly);
+        if (validPly) navigateHistory(ply);
+    });
+
+    // Navigation shortcuts are scoped to this workspace and ignored while
+    // the user is editing a text field or changing a numeric/combo value.
+    const auto addHistoryShortcut = [this](const QKeySequence& sequence,
+                                           const std::function<void()>& action) {
+        auto* shortcut = new QShortcut(sequence, this);
+        shortcut->setContext(Qt::WidgetWithChildrenShortcut);
+        connect(shortcut, &QShortcut::activated, this, [this, action] {
+            QWidget* focused = focusWidget();
+            if (qobject_cast<QLineEdit*>(focused)
+                || qobject_cast<QAbstractSpinBox*>(focused)
+                || qobject_cast<QComboBox*>(focused))
+                return;
+            action();
+        });
+    };
+    addHistoryShortcut(QKeySequence(Qt::Key_Left), [this] { navigateHistory(historyIndex_ - 1); });
+    addHistoryShortcut(QKeySequence(Qt::Key_Right), [this] { navigateHistory(historyIndex_ + 1); });
+    addHistoryShortcut(QKeySequence(Qt::Key_Up), [this] { navigateHistory(0); });
+    addHistoryShortcut(QKeySequence(Qt::Key_Down), [this] {
+        navigateHistory(static_cast<int>(positionHistory_.size()) - 1);
+    });
+    addHistoryShortcut(QKeySequence(Qt::Key_F), [this] {
+        if (boardWidget_) boardWidget_->flipBoard();
     });
 
     auto* outputCard=new QFrame(side);
@@ -1178,15 +1219,46 @@ void AnalysisSessionWidget::navigateHistory(int index)
 void AnalysisSessionWidget::refreshHistoryControls()
 {
     if (!moveList_) return;
-    moveList_->blockSignals(true);
-    moveList_->clear();
-    for (std::size_t i = 0; i < moveHistory_.size(); ++i) {
-        const QString prefix = (i % 2 == 0) ? QStringLiteral("%1. ").arg(i / 2 + 1)
-                                             : QStringLiteral("%1... ").arg(i / 2 + 1);
-        moveList_->addItem(prefix + QString::fromStdString(sanHistory_[i]));
+    QString scoreSheet = QStringLiteral(
+        "<html><head><style>"
+        "body{font-family:'Segoe UI';font-size:10pt;color:#E8E6E1;margin:0;}"
+        "table{border-collapse:collapse;width:100%;}"
+        "td{padding:5px 7px;border-bottom:1px solid #2E3238;}"
+        "td.number{width:34px;color:#7C7972;font-size:9pt;}"
+        "td.move{width:50%;}"
+        "a{color:#D8D5CE;text-decoration:none;font-weight:600;}"
+        "a:hover{color:#E5BD79;text-decoration:underline;}"
+        "a.current{color:#F3D69F;background:#493A25;padding:3px 6px;border-radius:4px;font-weight:700;}"
+        "</style></head><body><table>");
+    for (std::size_t i = 0; i < moveHistory_.size(); i += 2) {
+        const int moveNumber = static_cast<int>(i / 2) + 1;
+        const int whitePly = static_cast<int>(i) + 1;
+        const QString whiteSan = QString::fromStdString(sanHistory_[i]).toHtmlEscaped();
+        const QString whiteClass = historyIndex_ == whitePly
+            ? QStringLiteral("current") : QString();
+        scoreSheet += QStringLiteral(
+            "<tr><td class='number'>%1.</td><td class='move'>"
+            "<a name='ply_%2'></a><a class='%3' href='ply:%2'>%4</a></td>")
+            .arg(moveNumber).arg(whitePly).arg(whiteClass, whiteSan);
+
+        if (i + 1 < moveHistory_.size()) {
+            const int blackPly = static_cast<int>(i) + 2;
+            const QString blackSan = QString::fromStdString(sanHistory_[i + 1]).toHtmlEscaped();
+            const QString blackClass = historyIndex_ == blackPly
+                ? QStringLiteral("current") : QString();
+            scoreSheet += QStringLiteral(
+                "<td class='move'><a name='ply_%1'></a>"
+                "<a class='%2' href='ply:%1'>%3</a></td>")
+                .arg(blackPly).arg(blackClass, blackSan);
+        } else {
+            scoreSheet += QStringLiteral("<td class='move'></td>");
+        }
+        scoreSheet += QStringLiteral("</tr>");
     }
-    moveList_->setCurrentRow(historyIndex_ - 1);
-    moveList_->blockSignals(false);
+    scoreSheet += QStringLiteral("</table></body></html>");
+    moveList_->setHtml(scoreSheet);
+    if (historyIndex_ > 0)
+        moveList_->scrollToAnchor(QStringLiteral("ply_%1").arg(historyIndex_));
     previousMoveButton_->setEnabled(historyIndex_ > 0);
     nextMoveButton_->setEnabled(historyIndex_ + 1 < static_cast<int>(positionHistory_.size()));
     historyLabel_->setText(historyIndex_ == 0 ? QStringLiteral("Start")

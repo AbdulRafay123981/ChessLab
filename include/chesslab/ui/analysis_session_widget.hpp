@@ -7,6 +7,7 @@
 
 #include <QWidget>
 #include <QShowEvent>
+#include <QUrl>
 #include <map>
 #include <memory>
 #include <string>
@@ -15,7 +16,7 @@
 class QLabel;
 class QLineEdit;
 class QPushButton;
-class QListWidget;
+class QTextBrowser;
 class QSpinBox;
 class QComboBox;
 class QTableWidget;
@@ -79,7 +80,7 @@ private:
     QLabel* npsValueLabel_ = nullptr;
     QTableWidget* linesTable_ = nullptr;
     ChessBoardWidget* boardWidget_ = nullptr;
-    QListWidget* moveList_ = nullptr;
+    QTextBrowser* moveList_ = nullptr;
     QComboBox* continuationBox_ = nullptr;
     QPushButton* previousMoveButton_ = nullptr;
     QPushButton* nextMoveButton_ = nullptr;
