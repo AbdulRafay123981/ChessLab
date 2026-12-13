@@ -191,7 +191,7 @@ void testConfiguredOptionsAreApplied()
     bool firstMoveObserved = false;
     QObject::connect(&controller, &EngineMatchController::movePlayed,
                      &loop, [&](Side, const QString& move) {
-                         firstMoveObserved = move == QStringLiteral("e2e4");
+                         firstMoveObserved = move == QStringLiteral("e4");
                          loop.quit();
                      });
     QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
@@ -215,7 +215,7 @@ void testDepthAndNodeLimitedSearches()
         bool expectedMove = false;
         QObject::connect(&controller, &EngineMatchController::movePlayed,
                          &loop, [&](Side, const QString& move) {
-                             expectedMove = move == QStringLiteral("e2e4");
+                             expectedMove = move == QStringLiteral("e4");
                              loop.quit();
                          });
         QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
