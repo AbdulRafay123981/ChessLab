@@ -32,6 +32,7 @@ public:
     explicit AnalysisSessionWidget(engines::EngineRegistry* registry, QWidget* parent = nullptr);
     ~AnalysisSessionWidget() override;
     [[nodiscard]] bool loadPgnFile(const QString& path);
+    [[nodiscard]] bool loadPgnText(const QString& pgnText);
 
 private:
     void showEvent(QShowEvent* event) override;
