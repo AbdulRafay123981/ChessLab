@@ -186,6 +186,22 @@ if(BUILD_TESTING)
 
     add_test(NAME chesslab_chess_tests COMMAND chesslab_chess_tests)
     add_test(NAME chesslab_match_tests COMMAND chesslab_match_tests)
+    add_executable(chesslab_uci_process_tests
+        tests/uci/engine_process_tests.cpp
+    )
+    target_link_libraries(chesslab_uci_process_tests
+        PRIVATE
+            Qt6::Core
+            chesslab_uci
+    )
+
+    if(MSVC)
+        target_compile_options(chesslab_uci_process_tests PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(chesslab_uci_process_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
     add_test(NAME chesslab_uci_tests COMMAND chesslab_uci_tests)
+    add_test(NAME chesslab_uci_process_tests COMMAND chesslab_uci_process_tests)
     add_test(NAME chesslab_match_controller_tests COMMAND chesslab_match_controller_tests)
 endif()
