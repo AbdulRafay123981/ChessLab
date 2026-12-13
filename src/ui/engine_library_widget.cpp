@@ -1,4 +1,5 @@
 #include "chesslab/ui/engine_library_widget.hpp"
+#include "chesslab/ui/workspace_style.hpp"
 
 #include <algorithm>
 #include <climits>
@@ -26,6 +27,12 @@ namespace chesslab::ui {
 EngineLibraryWidget::EngineLibraryWidget(engines::EngineRegistry* registry, QWidget* parent)
     : QWidget(parent), registry_(registry)
 {
+    setStyleSheet(workspaceStyleSheet() + QStringLiteral(R"(
+        QPushButton#importEngineButton {
+            background:#3a3021; border-color:#8f7446; color:#f0e5cf;
+        }
+        QPushButton#importEngineButton:hover { background:#4a3b26; }
+    )"));
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(28, 24, 28, 24);
     root->setSpacing(14);
@@ -41,7 +48,8 @@ EngineLibraryWidget::EngineLibraryWidget(engines::EngineRegistry* registry, QWid
     statusLabel_->setWordWrap(true);
     statusLabel_->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:9pt;"));
     auto* actions = new QHBoxLayout;
-    auto* add = new QPushButton(QStringLiteral("＋ Import engine"), this);
+    auto* add = new QPushButton(QStringLiteral("Import engine"), this);
+    add->setObjectName(QStringLiteral("importEngineButton"));
     auto* configure = new QPushButton(QStringLiteral("Configure"), this);
     auto* redetect = new QPushButton(QStringLiteral("Re-detect"), this);
     auto* remove = new QPushButton(QStringLiteral("Remove"), this);

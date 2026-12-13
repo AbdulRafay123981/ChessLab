@@ -17,7 +17,6 @@
 #include <QSettings>
 #include <QStackedWidget>
 #include <QStatusBar>
-#include <QStyle>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -66,14 +65,8 @@ MainWindow::MainWindow(QWidget* parent)
         QStringLiteral("Engines"), QStringLiteral("Saved Games"),
         QStringLiteral("Settings")
     };
-    const QList<QStyle::StandardPixmap> icons = {
-        QStyle::SP_FileDialogContentsView, QStyle::SP_MediaPlay,
-        QStyle::SP_ComputerIcon, QStyle::SP_DirOpenIcon,
-        QStyle::SP_FileDialogDetailedView
-    };
-
     for (int i = 0; i < 5; ++i) {
-        auto* button = new QPushButton(style()->standardIcon(icons[i]), labels[i], navigation);
+        auto* button = new QPushButton(labels[i], navigation);
         button->setCheckable(true);
         button->setFixedHeight(42);
         button->setIconSize(QSize(18, 18));
@@ -81,8 +74,8 @@ MainWindow::MainWindow(QWidget* parent)
             "QPushButton{text-align:left;padding:0 12px;background:transparent;border:0;"
             "border-radius:6px;color:#aeb8c5;font-size:10pt;}"
             "QPushButton:hover{background:#202a36;color:#fff;}"
-            "QPushButton:checked{background:#24352b;color:#eaffef;"
-            "border-left:3px solid #55a36a;font-weight:650;}"));
+            "QPushButton:checked{background:#29251e;color:#f0e5cf;"
+            "border-left:3px solid #c9a25e;font-weight:650;}"));
         navButtons_[i] = button;
         nav->addWidget(button);
         connect(button, &QPushButton::clicked, this, [this, i] { navigate(i); });
@@ -110,7 +103,7 @@ MainWindow::MainWindow(QWidget* parent)
         auto* layout = new QVBoxLayout(page);
         layout->setContentsMargins(32, 28, 32, 28);
         auto* heading = new QLabel(headingText, page);
-        heading->setStyleSheet(QStringLiteral("font-size:22pt;font-weight:700;"));
+        heading->setStyleSheet(QStringLiteral("font-size:22pt;font-weight:700;color:#e6eaf0;"));
         auto* description = new QLabel(detail, page);
         description->setWordWrap(true);
         description->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:10pt;"));

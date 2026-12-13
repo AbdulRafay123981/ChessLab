@@ -62,7 +62,18 @@ DatabaseWidget::DatabaseWidget(QWidget* parent)
             background:#111821; color:#e6eaf0; border:1px solid #3a4655;
             border-radius:5px; padding:6px;
         }
-        QCheckBox { color:#cbd3dd; spacing:6px; }
+        QCheckBox { color:#cbd3dd; spacing:8px; }
+        QCheckBox::indicator {
+            width:16px; height:16px; border-radius:4px;
+            background:#111821; border:1px solid #596271;
+        }
+        QCheckBox::indicator:hover { border-color:#c9a25e; }
+        QCheckBox::indicator:checked {
+            background:#c9a25e; border:1px solid #c9a25e;
+        }
+        QCheckBox::indicator:disabled {
+            background:#1b2430; border-color:#3a4655;
+        }
     )"));
 
     auto* root = new QVBoxLayout(this);
