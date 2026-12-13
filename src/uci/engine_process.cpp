@@ -3,6 +3,7 @@
 #include <QProcess>
 #include <QString>
 #include <QByteArray>
+#include <algorithm>
 
 #include <utility>
 
@@ -34,10 +35,25 @@ EngineProcess::EngineProcess(QObject* parent)
     qRegisterMetaType<EngineInfo>();
     qRegisterMetaType<BestMove>();
 
+    handshakeTimer_ = new QTimer(this);
+    handshakeTimer_->setSingleShot(true);
+    connect(handshakeTimer_, &QTimer::timeout, this, [this] {
+        if (uciReady_ || process_->state() == QProcess::NotRunning) {
+            return;
+        }
+
+        emit engineErrorOccurred(
+            QStringLiteral("Timed out waiting for the engine's UCI handshake."));
+        process_->terminate();
+    });
+
     connect(process_, &QProcess::started, this, [this] {
         outputBuffer_.clear();
         uciReady_ = false;
         writeCommand(QStringLiteral("uci"));
+        if (handshakeTimeoutMs_ > 0) {
+            handshakeTimer_->start(handshakeTimeoutMs_);
+        }
     });
     connect(process_, &QProcess::readyReadStandardOutput,
             this, &EngineProcess::readStandardOutput);
@@ -51,6 +67,7 @@ EngineProcess::EngineProcess(QObject* parent)
             this, &EngineProcess::handleProcessError);
     connect(process_, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
             this, [this](int exitCode, QProcess::ExitStatus status) {
+                handshakeTimer_->stop();
                 uciReady_ = false;
                 emit processFinished(exitCode, status);
             });
@@ -80,10 +97,23 @@ void EngineProcess::start(const QString& program, const QStringList& arguments)
     }
 
     outputBuffer_.clear();
+    handshakeTimer_->stop();
     uciReady_ = false;
     process_->setProgram(program);
     process_->setArguments(arguments);
     process_->start();
+}
+
+void EngineProcess::setHandshakeTimeout(int timeoutMs)
+{
+    handshakeTimeoutMs_ = std::max(0, timeoutMs);
+    if (process_->state() == QProcess::Running && !uciReady_) {
+        if (handshakeTimeoutMs_ == 0) {
+            handshakeTimer_->stop();
+        } else {
+            handshakeTimer_->start(handshakeTimeoutMs_);
+        }
+    }
 }
 
 void EngineProcess::requestReady()
@@ -199,6 +229,7 @@ void EngineProcess::processLine(const QByteArray& bytes)
     emit protocolLineReceived(line);
 
     if (line == QStringLiteral("uciok")) {
+        handshakeTimer_->stop();
         uciReady_ = true;
         emit uciHandshakeCompleted();
         return;
