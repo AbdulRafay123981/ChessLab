@@ -41,6 +41,10 @@ private:
     void handleMatchFinished(const match::MatchResult& result);
     void handleError(const QString& message);
     [[nodiscard]] match::TimeControl selectedTimeControl() const;
+    void configureCustomClock();
+    void configureDepthLimit();
+    void configureNodeLimit();
+    void updateClockPreview();
     [[nodiscard]] static QString formatClock(
         const std::optional<std::int64_t>& milliseconds);
 
@@ -49,6 +53,10 @@ private:
     engines::EngineRegistry* registry_ = nullptr;
     QComboBox* timeControlBox_ = nullptr;
     QComboBox* variantBox_ = nullptr;
+    match::TimeControl customTimeControl_;
+    std::optional<int> depthLimit_;
+    std::optional<std::int64_t> nodeLimit_;
+    int lastTimeControlIndex_ = 3;
     QSpinBox* chess960IndexBox_ = nullptr;
     QLabel* chess960IndexLabel_ = nullptr;
     QPushButton* whiteBrowseButton_ = nullptr;

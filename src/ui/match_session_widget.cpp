@@ -5,6 +5,9 @@
 #include "chesslab/ui/workspace_style.hpp"
 
 #include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFormLayout>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QGridLayout>
@@ -26,6 +29,9 @@
 #include <QSvgRenderer>
 #include <QHash>
 #include <QSizePolicy>
+#include <QRegularExpression>
+#include <QRegularExpressionValidator>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStringList>
 #include <QTimer>
@@ -99,7 +105,7 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
             : QStringLiteral("color:#c9d1d9;font-size:13pt;"));
         nameLabel = new QLabel(side+QStringLiteral("  ·  Engine not selected"),frame);
         nameLabel->setStyleSheet(QStringLiteral("color:#c9d1d9;font-weight:600;"));
-        clockLabel = new QLabel(QStringLiteral("--:--.-"),frame);
+        clockLabel = new QLabel(QStringLiteral("--:--.---"),frame);
         clockLabel->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
         clockLabel->setStyleSheet(QStringLiteral("color:#e6edf3;font-size:17pt;font-weight:700;font-family:'Consolas','Cascadia Mono',monospace;"));
         row->addWidget(dot); row->addWidget(nameLabel,1); row->addWidget(clockLabel);
@@ -140,11 +146,11 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     timeControlBox_=new QComboBox(setup);
     timeControlBox_->addItems({QStringLiteral("Bullet  ·  1+0"),QStringLiteral("Bullet  ·  2+1"),
         QStringLiteral("Blitz   ·  3+0"),QStringLiteral("Blitz   ·  3+2"),QStringLiteral("Blitz   ·  5+0"),
-        QStringLiteral("Rapid   ·  10+0"),QStringLiteral("Rapid   ·  15+10")});
+        QStringLiteral("Rapid   ·  10+0"),QStringLiteral("Rapid   ·  15+10"),
+        QStringLiteral("Custom clock…"), QStringLiteral("Depth limit…"),
+        QStringLiteral("Node limit…")});
     timeControlBox_->setCurrentIndex(3); timeControlBox_->setFixedHeight(34);
     timeRow->addWidget(timeLabel); timeRow->addWidget(timeControlBox_,1);
-    auto* browseSpacer = new QWidget(setup); browseSpacer->setFixedWidth(72); browseSpacer->setStyleSheet(QStringLiteral("background:transparent;border:0;"));
-    timeRow->addWidget(browseSpacer);
     setupLayout->addLayout(timeRow);
 
     auto* variantRow = new QHBoxLayout;
@@ -240,14 +246,16 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
         const auto preview=formatClock(initial.whiteInitialMs);
         whiteClockLabel_->setText(preview); blackClockLabel_->setText(preview);
     }
-    connect(timeControlBox_,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int) {
-        if(controller_ && controller_->state()==match::MatchState::Running) return;
-        const auto control=selectedTimeControl();
-        if(control.whiteInitialMs) {
-            const auto preview=formatClock(control.whiteInitialMs);
-            whiteClockLabel_->setText(preview); blackClockLabel_->setText(preview);
-        }
-    });
+    connect(timeControlBox_, qOverload<int>(&QComboBox::currentIndexChanged),
+            this, [this](int index) {
+                if (index == 7) configureCustomClock();
+                else if (index == 8) configureDepthLimit();
+                else if (index == 9) configureNodeLimit();
+                else {
+                    lastTimeControlIndex_ = index;
+                    updateClockPreview();
+                }
+            });
     const auto refreshStartingPosition = [this] {
         if (variantBox_->currentData().toInt()
             == static_cast<int>(chess::Variant::Chess960)) {
@@ -273,7 +281,7 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
             this, [refreshStartingPosition](int) { refreshStartingPosition(); });
     connect(startButton_,&QPushButton::clicked,this,&MatchSessionWidget::startMatch);
     connect(stopButton_,&QPushButton::clicked,this,&MatchSessionWidget::stopMatch);
-    displayTimer_=new QTimer(this); displayTimer_->setInterval(50);
+    displayTimer_=new QTimer(this); displayTimer_->setInterval(10);
     connect(displayTimer_,&QTimer::timeout,this,&MatchSessionWidget::refreshClocks);
 }
 
@@ -311,9 +319,13 @@ void MatchSessionWidget::refreshEngineChoices()
 
 match::TimeControl MatchSessionWidget::selectedTimeControl() const
 {
+    const int selected = timeControlBox_->currentIndex();
+    if (selected == 7) return customTimeControl_;
+    if (selected == 8 || selected == 9) return match::TimeControl::unlimited();
+
     static const int baseSeconds[] = {60, 120, 180, 180, 300, 600, 900};
     static const int incrementSeconds[] = {0, 1, 0, 2, 0, 0, 10};
-    const int index = std::clamp(timeControlBox_->currentIndex(), 0, 6);
+    const int index = std::clamp(selected, 0, 6);
 
     match::TimeControl control;
     control.whiteInitialMs = static_cast<std::int64_t>(baseSeconds[index]) * 1000;
@@ -322,6 +334,148 @@ match::TimeControl MatchSessionWidget::selectedTimeControl() const
     control.bonusType = incrementSeconds[index] == 0
         ? match::BonusType::None : match::BonusType::FischerIncrement;
     return control;
+}
+
+void MatchSessionWidget::configureCustomClock()
+{
+    QDialog dialog(this);
+    dialog.setWindowTitle(QStringLiteral("Custom clock"));
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* form = new QFormLayout;
+
+    auto* initial = new QSpinBox(&dialog);
+    initial->setRange(1, 86'400'000);
+    initial->setSuffix(QStringLiteral(" ms"));
+    initial->setValue(static_cast<int>(customTimeControl_.whiteInitialMs.value_or(300'000)));
+
+    auto* bonusType = new QComboBox(&dialog);
+    bonusType->addItem(QStringLiteral("No bonus"), static_cast<int>(match::BonusType::None));
+    bonusType->addItem(QStringLiteral("Fischer increment"), static_cast<int>(match::BonusType::FischerIncrement));
+    bonusType->addItem(QStringLiteral("Bronstein delay"), static_cast<int>(match::BonusType::BronsteinDelay));
+    bonusType->setCurrentIndex(bonusType->findData(static_cast<int>(customTimeControl_.bonusType)));
+
+    auto* bonus = new QSpinBox(&dialog);
+    bonus->setRange(0, 3'600'000);
+    bonus->setSuffix(QStringLiteral(" ms"));
+    bonus->setValue(static_cast<int>(customTimeControl_.bonusMs));
+    bonus->setEnabled(customTimeControl_.bonusType != match::BonusType::None);
+    connect(bonusType, qOverload<int>(&QComboBox::currentIndexChanged),
+            bonus, [bonusType, bonus](int) {
+                bonus->setEnabled(bonusType->currentData().toInt()
+                    != static_cast<int>(match::BonusType::None));
+            });
+
+    form->addRow(QStringLiteral("Starting time per side"), initial);
+    form->addRow(QStringLiteral("Bonus type"), bonusType);
+    form->addRow(QStringLiteral("Increment / delay"), bonus);
+    layout->addLayout(form);
+
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel,
+                                          &dialog);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+
+    if (dialog.exec() != QDialog::Accepted) {
+        QSignalBlocker blocker(timeControlBox_);
+        timeControlBox_->setCurrentIndex(lastTimeControlIndex_);
+        return;
+    }
+
+    customTimeControl_.whiteInitialMs = initial->value();
+    customTimeControl_.blackInitialMs = initial->value();
+    customTimeControl_.bonusType = static_cast<match::BonusType>(bonusType->currentData().toInt());
+    customTimeControl_.bonusMs = customTimeControl_.bonusType == match::BonusType::None
+        ? 0 : bonus->value();
+    lastTimeControlIndex_ = 7;
+    updateClockPreview();
+}
+
+void MatchSessionWidget::configureDepthLimit()
+{
+    QDialog dialog(this);
+    dialog.setWindowTitle(QStringLiteral("Depth-limited match"));
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* form = new QFormLayout;
+    auto* depth = new QSpinBox(&dialog);
+    depth->setRange(1, 10'000);
+    depth->setValue(depthLimit_.value_or(20));
+    form->addRow(QStringLiteral("Search depth (plies)"), depth);
+    layout->addLayout(form);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel,
+                                          &dialog);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+
+    if (dialog.exec() != QDialog::Accepted) {
+        QSignalBlocker blocker(timeControlBox_);
+        timeControlBox_->setCurrentIndex(lastTimeControlIndex_);
+        return;
+    }
+    depthLimit_ = depth->value();
+    lastTimeControlIndex_ = 8;
+    updateClockPreview();
+}
+
+void MatchSessionWidget::configureNodeLimit()
+{
+    QDialog dialog(this);
+    dialog.setWindowTitle(QStringLiteral("Node-limited match"));
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* form = new QFormLayout;
+    auto* nodes = new QLineEdit(QString::number(nodeLimit_.value_or(1'000'000)), &dialog);
+    nodes->setValidator(new QRegularExpressionValidator(
+        QRegularExpression(QStringLiteral("[1-9][0-9]{0,18}")), nodes));
+    form->addRow(QStringLiteral("Node limit"), nodes);
+    layout->addLayout(form);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel,
+                                          &dialog);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+
+    if (dialog.exec() != QDialog::Accepted) {
+        QSignalBlocker blocker(timeControlBox_);
+        timeControlBox_->setCurrentIndex(lastTimeControlIndex_);
+        return;
+    }
+    bool valid = false;
+    const auto value = nodes->text().toLongLong(&valid);
+    if (!valid || value <= 0) {
+        QMessageBox::warning(this, QStringLiteral("Invalid node limit"),
+            QStringLiteral("Enter a positive 64-bit node limit."));
+        QSignalBlocker blocker(timeControlBox_);
+        timeControlBox_->setCurrentIndex(lastTimeControlIndex_);
+        return;
+    }
+    nodeLimit_ = value;
+    lastTimeControlIndex_ = 9;
+    updateClockPreview();
+}
+
+void MatchSessionWidget::updateClockPreview()
+{
+    const auto control = selectedTimeControl();
+    const auto preview = control.whiteInitialMs
+        ? formatClock(control.whiteInitialMs) : QStringLiteral("∞");
+    whiteClockLabel_->setText(preview);
+    blackClockLabel_->setText(preview);
+
+    if (timeControlBox_->currentIndex() == 8) {
+        statusLabel_->setText(QStringLiteral("Depth-limited match · depth %1 plies")
+            .arg(depthLimit_.value_or(20)));
+    } else if (timeControlBox_->currentIndex() == 9) {
+        statusLabel_->setText(QStringLiteral("Node-limited match · %1 nodes")
+            .arg(nodeLimit_.value_or(1'000'000)));
+    } else if (timeControlBox_->currentIndex() == 7) {
+        statusLabel_->setText(QStringLiteral("Custom clock · %1 ms per side · %2 ms bonus")
+            .arg(customTimeControl_.whiteInitialMs.value_or(0))
+            .arg(customTimeControl_.bonusMs));
+    } else {
+        statusLabel_->setText(QStringLiteral("Selected time control: %1")
+            .arg(timeControlBox_->currentText()));
+    }
 }
 
 void MatchSessionWidget::startMatch()
@@ -357,6 +511,8 @@ void MatchSessionWidget::startMatch()
         config.blackEngine.options.emplace(it.key().toStdString(), it.value().toStdString());
     }
     config.timeControl = selectedTimeControl();
+    if (timeControlBox_->currentIndex() == 8) config.depthLimit = depthLimit_;
+    if (timeControlBox_->currentIndex() == 9) config.nodeLimit = nodeLimit_;
     config.variant = static_cast<chess::Variant>(variantBox_->currentData().toInt());
     if (config.variant == chess::Variant::Chess960) {
         config.startingFen = chess::Position::chess960StartingXfen(
@@ -434,15 +590,15 @@ void MatchSessionWidget::refreshClocks()
 QString MatchSessionWidget::formatClock(const std::optional<std::int64_t>& milliseconds)
 {
     if (!milliseconds) return QStringLiteral("∞");
-    const auto totalTenths = std::max<std::int64_t>(0, *milliseconds) / 100;
-    const auto tenths = totalTenths % 10;
-    const auto totalSeconds = totalTenths / 10;
+    const auto totalMs = std::max<std::int64_t>(0, *milliseconds);
+    const auto millis = totalMs % 1000;
+    const auto totalSeconds = totalMs / 1000;
     const auto seconds = totalSeconds % 60;
     const auto minutes = totalSeconds / 60;
     return QStringLiteral("%1:%2.%3")
         .arg(minutes, 2, 10, QLatin1Char('0'))
         .arg(seconds, 2, 10, QLatin1Char('0'))
-        .arg(tenths);
+        .arg(millis, 3, 10, QLatin1Char('0'));
 }
 
 void MatchSessionWidget::updatePlayerStrips(match::Side activeSide)
