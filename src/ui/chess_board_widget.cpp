@@ -257,16 +257,24 @@ void ChessBoardWidget::setFen(const std::string& fen) {
         for (const QPoint& source : sources) {
             const QChar movingPiece = before.at(source.y() * 8 + source.x());
             int destinationIndex = -1;
+            // First pair by piece identity; this correctly distinguishes the
+            // king and rook during castling and avoids animating an en-passant
+            // captured pawn as the moving pawn.
             for (int i = 0; i < destinations.size(); ++i) {
-                if (!usedDestinations.at(i)
-                    && after.at(destinations.at(i).y() * 8 + destinations.at(i).x()) == movingPiece) {
+                const QChar arrivingPiece = after.at(
+                    destinations.at(i).y() * 8 + destinations.at(i).x());
+                if (!usedDestinations.at(i) && arrivingPiece == movingPiece) {
                     destinationIndex = i;
                     break;
                 }
             }
+            // Promotion changes the piece type, but not its colour.
             if (destinationIndex < 0) {
                 for (int i = 0; i < destinations.size(); ++i) {
-                    if (!usedDestinations.at(i)) {
+                    const QChar arrivingPiece = after.at(
+                        destinations.at(i).y() * 8 + destinations.at(i).x());
+                    if (!usedDestinations.at(i)
+                        && arrivingPiece.isUpper() == movingPiece.isUpper()) {
                         destinationIndex = i;
                         break;
                     }
