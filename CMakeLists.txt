@@ -114,6 +114,7 @@ target_link_libraries(chesslab
         Qt6::Svg
         chesslab_chess
         chesslab_match
+        chesslab_games
         chesslab_uci
         chesslab_match_controller
 )
