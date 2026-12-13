@@ -502,6 +502,7 @@ std::string PgnCodec::write(const GameRecord& record)
     if (!tags.empty())
         out << '\n';
 
+    appendComment(out, record.root());
     writeLine(out, record.root().mainlineChild, record.variant());
     out << record.result();
     return out.str();
