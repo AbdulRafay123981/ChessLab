@@ -23,6 +23,14 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <dwmapi.h>
+#endif
+
 namespace chesslab::ui {
 
 MainWindow::MainWindow(QWidget* parent)
@@ -31,6 +39,20 @@ MainWindow::MainWindow(QWidget* parent)
     setWindowTitle(QStringLiteral("ChessLab"));
     setMinimumSize(1120, 720);
     setStyleSheet(applicationChromeStyleSheet());
+
+#ifdef Q_OS_WIN
+    // Keep the native Windows caption controls, but match the app's dark theme.
+    const BOOL useDarkTitleBar = TRUE;
+    const HWND nativeWindow = reinterpret_cast<HWND>(winId());
+    constexpr DWORD darkModeAttribute = 20;
+    const HRESULT darkTitleBarResult = DwmSetWindowAttribute(
+        nativeWindow, darkModeAttribute, &useDarkTitleBar, sizeof(useDarkTitleBar));
+    if (FAILED(darkTitleBarResult)) {
+        constexpr DWORD legacyDarkModeAttribute = 19;
+        DwmSetWindowAttribute(nativeWindow, legacyDarkModeAttribute,
+                              &useDarkTitleBar, sizeof(useDarkTitleBar));
+    }
+#endif
 
     auto* central = new QWidget(this);
     central->setObjectName(QStringLiteral("centralwidget"));
@@ -134,7 +156,6 @@ MainWindow::MainWindow(QWidget* parent)
     auto* startupLabel = new QLabel(QStringLiteral("Open workspace"), startupGroup);
     startupLabel->setObjectName(QStringLiteral("settingsFieldLabel"));
     auto* startupWorkspace = new QComboBox(startupGroup);
-    startupWorkspace->addItem(QStringLiteral("Restore last workspace"), -1);
     startupWorkspace->addItem(QStringLiteral("Analysis"), 0);
     startupWorkspace->addItem(QStringLiteral("Engine Match"), 1);
     startupWorkspace->addItem(QStringLiteral("Engines"), 2);
@@ -143,12 +164,11 @@ MainWindow::MainWindow(QWidget* parent)
     startupWorkspace->setFixedHeight(36);
     QSettings startupSettings;
     const int savedStartupPage = startupSettings.value(
-        QStringLiteral("window/startupPage"), -1).toInt();
+        QStringLiteral("window/startupPage"), 0).toInt();
     const int startupIndex = startupWorkspace->findData(savedStartupPage);
     startupWorkspace->setCurrentIndex(startupIndex >= 0 ? startupIndex : 0);
     auto* startupHint = new QLabel(
-        QStringLiteral("Restore last workspace keeps your previous session's page. "
-                       "A fixed choice always opens that workspace instead."),
+        QStringLiteral("This preference is saved automatically and applied the next time ChessLab starts."),
         startupGroup);
     startupHint->setObjectName(QStringLiteral("settingsPageNote"));
     startupHint->setWordWrap(true);
@@ -231,9 +251,8 @@ void MainWindow::restoreWindowState()
     if (currentPage_ < 0 || currentPage_ >= 5)
         currentPage_ = 0;
 
-    const int startupPage = settings.value(QStringLiteral("window/startupPage"), -1).toInt();
-    if (startupPage >= 0 && startupPage < 5)
-        currentPage_ = startupPage;
+    const int startupPage = settings.value(QStringLiteral("window/startupPage"), 0).toInt();
+    currentPage_ = (startupPage >= 0 && startupPage < 5) ? startupPage : 0;
 }
 
 void MainWindow::closeEvent(QCloseEvent* event)
