@@ -1,5 +1,6 @@
 #include "chesslab/ui/database_widget.hpp"
 #include "chesslab/games/pgn_codec.hpp"
+#include "chesslab/ui/workspace_style.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -47,48 +48,21 @@ DatabaseWidget::DatabaseWidget(QWidget* parent)
     : QWidget(parent)
 {
     setObjectName(QStringLiteral("databaseWorkspace"));
-    setStyleSheet(QStringLiteral(R"(
-        QWidget#databaseWorkspace { background:#17181B; color:#E8E6E1; }
-        QFrame#libraryCard { background:#1E2024; border:1px solid #2E3238; border-radius:9px; }
-        QPushButton { background:#25282D; color:#E8E6E1; border:1px solid #3A3F47;
-            border-radius:5px; padding:8px 14px; }
-        QPushButton:hover { background:#3A3021; }
-        QPushButton:disabled { color:#7C7972; background:#1b2430; }
-        QListWidget { background:#131416; color:#E8E6E1; border:1px solid #2E3238;
-            border-radius:6px; padding:5px; }
-        QListWidget::item { padding:10px 8px; border-bottom:1px solid #25282D; }
-        QListWidget::item:selected { background:#30291f; color:#ffffff; }
-        QLineEdit, QComboBox, QDateEdit {
-            background:#131416; color:#E8E6E1; border:1px solid #3A3F47;
-            border-radius:5px; padding:6px;
-        }
-        QCheckBox { color:#E8E6E1; spacing:8px; }
-        QCheckBox::indicator {
-            width:16px; height:16px; border-radius:4px;
-            background:#131416; border:1px solid #7C7972;
-        }
-        QCheckBox::indicator:hover { border-color:#c9a25e; }
-        QCheckBox::indicator:checked {
-            background:#c9a25e; border:1px solid #c9a25e;
-        }
-        QCheckBox::indicator:disabled {
-            background:#1b2430; border-color:#3A3F47;
-        }
-    )"));
+    setStyleSheet(workspaceStyleSheet());
 
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(28, 26, 28, 26);
     root->setSpacing(14);
 
     auto* heading = new QLabel(QStringLiteral("Saved Games"), this);
-    heading->setStyleSheet(QStringLiteral("font-size:22pt;font-weight:700;color:#E8E6E1;"));
+    heading->setObjectName(QStringLiteral("libraryPageTitle"));
     root->addWidget(heading);
 
     auto* description = new QLabel(
         QStringLiteral("Keep your PGN games in one place. Open a saved game in Analysis, "
                        "or import another PGN file into your local ChessLab library."), this);
+    description->setObjectName(QStringLiteral("libraryPageDescription"));
     description->setWordWrap(true);
-    description->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:10pt;"));
     root->addWidget(description);
 
     auto* card = new QFrame(this);
@@ -157,7 +131,7 @@ DatabaseWidget::DatabaseWidget(QWidget* parent)
 
     auto* filterFooter = new QHBoxLayout;
     countLabel_ = new QLabel(card);
-    countLabel_->setStyleSheet(QStringLiteral("color:#A6A29A;"));
+    countLabel_->setObjectName(QStringLiteral("savedGamesCount"));
     auto* clearButton = new QPushButton(QStringLiteral("Clear filters"), card);
     filterFooter->addWidget(countLabel_);
     filterFooter->addStretch(1);
@@ -171,12 +145,11 @@ DatabaseWidget::DatabaseWidget(QWidget* parent)
         card);
     emptyStateLabel_->setAlignment(Qt::AlignCenter);
     emptyStateLabel_->setWordWrap(true);
+    emptyStateLabel_->setObjectName(QStringLiteral("savedGamesEmptyState"));
     emptyStateLabel_->setMinimumHeight(180);
-    emptyStateLabel_->setStyleSheet(QStringLiteral(
-        "color:#a6a29a;background:#131416;border:1px dashed #3a3f47;"
-        "border-radius:7px;padding:24px;font-size:10pt;"));
     layout->addWidget(emptyStateLabel_);
     gamesList_ = new QListWidget(card);
+    gamesList_->setObjectName(QStringLiteral("savedGamesList"));
     gamesList_->setMinimumHeight(360);
     layout->addWidget(gamesList_, 1);
     root->addWidget(card, 1);

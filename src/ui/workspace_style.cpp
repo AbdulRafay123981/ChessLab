@@ -94,7 +94,7 @@ QString workspaceStyleSheet()
         }
         QLabel { background: transparent; border: 0; color: #E8E6E1; }
 
-        QLineEdit, QComboBox, QSpinBox {
+        QLineEdit, QComboBox, QSpinBox, QDateEdit {
             background: #17181B;
             color: #E8E6E1;
             border: 1px solid #3A3F47;
@@ -103,8 +103,8 @@ QString workspaceStyleSheet()
             min-height: 24px;
             selection-background-color: #39495d;
         }
-        QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border: 1px solid #C9A25E; }
-        QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {
+        QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDateEdit:focus { border: 1px solid #C9A25E; }
+        QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QDateEdit:disabled {
             color: #A6A29A; background: #25282D;
         }
         QLineEdit::placeholder { color: #7C7972; }
@@ -239,6 +239,45 @@ QString workspaceStyleSheet()
             color:#C7C2B8; background:#1E2024; border:1px solid #2E3238;
             border-radius:5px; padding:4px 10px;
         }
+
+        QLabel#libraryPageTitle { color:#E8E6E1; font-size:22pt; font-weight:700; }
+        QLabel#libraryPageDescription { color:#A6A29A; font-size:10pt; }
+        QLabel#libraryPageStatus { color:#A6A29A; font-size:9pt; }
+        QListWidget#engineLibraryList {
+            background:#1E2024; border:1px solid #2E3238; border-radius:8px; padding:8px;
+        }
+        QListWidget#engineLibraryList::item {
+            padding:12px; color:#E8E6E1; border-bottom:1px solid #2E3238;
+        }
+        QListWidget#engineLibraryList::item:selected {
+            background:#30291f; color:#F0E5CF;
+        }
+        QPushButton#primaryAction {
+            background:#3A3021; border:1px solid #6A5433; color:#F0E5CF;
+        }
+        QPushButton#primaryAction:hover { background:#463923; border-color:#8A6C3E; }
+        QFrame#libraryCard {
+            background:#1E2024; border:1px solid #2E3238; border-radius:9px;
+        }
+        QListWidget#savedGamesList {
+            background:#131416; color:#E8E6E1; border:1px solid #2E3238;
+            border-radius:6px; padding:5px;
+        }
+        QListWidget#savedGamesList::item { padding:10px 8px; border-bottom:1px solid #25282D; }
+        QListWidget#savedGamesList::item:selected { background:#30291f; color:#F0E5CF; }
+        QLabel#savedGamesEmptyState {
+            color:#A6A29A; background:#131416; border:1px dashed #3A3F47;
+            border-radius:7px; padding:24px; font-size:10pt;
+        }
+        QLabel#savedGamesCount { color:#A6A29A; }
+        QCheckBox { color:#E8E6E1; spacing:8px; }
+        QCheckBox::indicator {
+            width:16px; height:16px; border-radius:4px;
+            background:#131416; border:1px solid #7C7972;
+        }
+        QCheckBox::indicator:hover { border-color:#C9A25E; }
+        QCheckBox::indicator:checked { background:#C9A25E; border:1px solid #C9A25E; }
+        QCheckBox::indicator:disabled { background:#25282D; border-color:#3A3F47; }
         QScrollBar:vertical { background: transparent; width: 8px; margin: 2px 0; }
         QScrollBar::handle:vertical {
             background: #3A3F47; border-radius: 4px; min-height: 24px;

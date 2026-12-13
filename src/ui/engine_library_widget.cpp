@@ -27,29 +27,24 @@ namespace chesslab::ui {
 EngineLibraryWidget::EngineLibraryWidget(engines::EngineRegistry* registry, QWidget* parent)
     : QWidget(parent), registry_(registry)
 {
-    setStyleSheet(workspaceStyleSheet() + QStringLiteral(R"(
-        QPushButton#importEngineButton {
-            background:#3a3021; border-color:#8f7446; color:#f0e5cf;
-        }
-        QPushButton#importEngineButton:hover { background:#4a3b26; }
-    )"));
+    setStyleSheet(workspaceStyleSheet());
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(28, 24, 28, 24);
     root->setSpacing(14);
     auto* heading = new QLabel(QStringLiteral("Engines"), this);
-    heading->setStyleSheet(QStringLiteral("font-size:22pt;font-weight:700;color:#E8E6E1;"));
+    heading->setObjectName(QStringLiteral("libraryPageTitle"));
     auto* description = new QLabel(
         QStringLiteral("Import UCI-compatible engines once. ChessLab will identify each engine and discover its available configuration options. Your library is shared by Analysis and Engine Match."), this);
+    description->setObjectName(QStringLiteral("libraryPageDescription"));
     description->setWordWrap(true);
-    description->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:10pt;"));
     list_ = new QListWidget(this);
-    list_->setStyleSheet(QStringLiteral("QListWidget{background:#1E2024;border:1px solid #2E3238;border-radius:8px;padding:8px;} QListWidget::item{padding:12px;color:#E8E6E1;border-bottom:1px solid #2E3238;}"));
+    list_->setObjectName(QStringLiteral("engineLibraryList"));
     statusLabel_ = new QLabel(QStringLiteral(""), this);
+    statusLabel_->setObjectName(QStringLiteral("libraryPageStatus"));
     statusLabel_->setWordWrap(true);
-    statusLabel_->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:9pt;"));
     auto* actions = new QHBoxLayout;
     auto* add = new QPushButton(QStringLiteral("Import engine"), this);
-    add->setObjectName(QStringLiteral("importEngineButton"));
+    add->setObjectName(QStringLiteral("primaryAction"));
     auto* configure = new QPushButton(QStringLiteral("Configure"), this);
     auto* redetect = new QPushButton(QStringLiteral("Re-detect"), this);
     auto* remove = new QPushButton(QStringLiteral("Remove"), this);
