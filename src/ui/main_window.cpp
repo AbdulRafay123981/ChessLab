@@ -62,7 +62,7 @@ MainWindow::MainWindow(QWidget* parent)
 
     const QStringList labels = {
         QStringLiteral("Analysis"), QStringLiteral("Engine Match"),
-        QStringLiteral("Engines"), QStringLiteral("Databases"),
+        QStringLiteral("Engines"), QStringLiteral("Saved Games"),
         QStringLiteral("Settings")
     };
     const QList<QStyle::StandardPixmap> icons = {
