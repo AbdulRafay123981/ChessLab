@@ -170,7 +170,7 @@ void MainWindow::createMenus()
     auto* viewMenu = menuBar()->addMenu(QStringLiteral("&View"));
     const QStringList pageNames = {
         QStringLiteral("Analysis"), QStringLiteral("Engine Match"),
-        QStringLiteral("Engines"), QStringLiteral("Databases"),
+        QStringLiteral("Engines"), QStringLiteral("Saved Games"),
         QStringLiteral("Settings")
     };
     for (int i = 0; i < pageNames.size(); ++i) {
