@@ -219,7 +219,8 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
         // Selecting an engine while idle should only change the selection.
         // Replace a live process only when the user was already analysing.
         const bool shouldResume = desiredSearching_ || searchState_ == SearchState::Searching;
-        if (engine_ && engine_->isRunning()) {
+        const bool hasActiveSession = searchState_ != SearchState::Idle || desiredSearching_;
+        if (hasActiveSession && engine_ && engine_->isRunning()) {
             startAnalysis();
             desiredSearching_ = shouldResume;
         } else {
@@ -383,6 +384,7 @@ void AnalysisSessionWidget::updateEngineIndicator()
         statusLabel_->setText(QStringLiteral("Analysis paused."));
         pauseResumeButton_->setText(QStringLiteral("Resume"));
     } else {
+        engineName_->setText(selected->name);
         statusLabel_->setText(QStringLiteral("Press Start analysis to analyse with %1.").arg(selected->name));
         pauseResumeButton_->setText(QStringLiteral("Start analysis"));
     }
