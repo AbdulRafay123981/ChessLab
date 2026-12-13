@@ -15,6 +15,8 @@ public:
 private:
     void refresh();
     void importEngine();
+    void redetectSelected();
+    void beginProbe(const engines::EngineProfile& profile);
     void removeSelected();
     void configureSelected();
     void finishProbe();
@@ -23,6 +25,7 @@ private:
     QLabel* statusLabel_ = nullptr;
     uci::EngineProcess* probingEngine_ = nullptr;
     engines::EngineProfile pendingProfile_;
+    bool replacingExistingProfile_ = false;
     bool probeHandshakeComplete_ = false;
     bool probeFailed_ = false;
     QString probeError_;

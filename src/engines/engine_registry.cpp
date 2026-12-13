@@ -131,6 +131,7 @@ void EngineRegistry::load()
         profile.name = object.value(QStringLiteral("name")).toString();
         profile.author = object.value(QStringLiteral("author")).toString();
         profile.program = object.value(QStringLiteral("program")).toString();
+        profile.metadataDetected = object.value(QStringLiteral("metadataDetected")).toBool(false);
         for (const auto arg : object.value(QStringLiteral("arguments")).toArray())
             profile.arguments.push_back(arg.toString());
         for (const auto option : object.value(QStringLiteral("discoveredOptions")).toArray())
@@ -164,6 +165,7 @@ void EngineRegistry::save() const
         object.insert(QStringLiteral("arguments"), arguments);
         object.insert(QStringLiteral("discoveredOptions"), discovered);
         object.insert(QStringLiteral("configuredOptions"), configured);
+        object.insert(QStringLiteral("metadataDetected"), profile.metadataDetected);
         array.push_back(object);
     }
     QSettings settings;

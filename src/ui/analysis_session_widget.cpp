@@ -178,6 +178,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
         const int index=engineBox_->findData(previous);
         if(index>=0) engineBox_->setCurrentIndex(index);
         if(engineBox_->count()==0) engineBox_->addItem(QStringLiteral("Import an engine in Engines"),QString());
+        updateEngineIndicator();
     };
     refreshEngines();
     connect(registry_,&engines::EngineRegistry::profilesChanged,this,refreshEngines);
@@ -205,16 +206,25 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     engineLayout->addLayout(limits);
 
     auto* buttons=new QHBoxLayout;
-    pauseResumeButton_=new QPushButton(QStringLiteral("▶  Resume"),engineCard);
+    pauseResumeButton_=new QPushButton(QStringLiteral("Start analysis"),engineCard);
     pauseResumeButton_->setObjectName(QStringLiteral("pauseResumeButton")); pauseResumeButton_->setFixedHeight(38);
     buttons->addWidget(pauseResumeButton_,1);
     engineLayout->addLayout(buttons);
     sideLayout->addWidget(engineCard);
     connect(pauseResumeButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::toggleAnalysis);
+    connect(engineBox_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int) {
+        updateEngineIndicator();
+    });
     connect(engineBox_,&QComboBox::activated,this,[this](int){
+        // Selecting an engine while idle should only change the selection.
+        // Replace a live process only when the user was already analysing.
         const bool shouldResume = desiredSearching_ || searchState_ == SearchState::Searching;
-        startAnalysis();
-        desiredSearching_ = shouldResume;
+        if (engine_ && engine_->isRunning()) {
+            startAnalysis();
+            desiredSearching_ = shouldResume;
+        } else {
+            updateEngineIndicator();
+        }
     });
 
     auto* historyCard = new QFrame(side);
@@ -334,13 +344,47 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     connect(exportPgnButton_, &QPushButton::clicked,
             this, &AnalysisSessionWidget::exportPgn);
     loadPosition();
+    updateEngineIndicator();
 }
 
 void AnalysisSessionWidget::showEvent(QShowEvent* event)
 {
     QWidget::showEvent(event);
+    updateEngineIndicator();
+}
+
+void AnalysisSessionWidget::updateEngineIndicator()
+{
+    if (!engineName_ || !statusLabel_ || !pauseResumeButton_ || !engineBox_)
+        return;
+    const auto* selected = registry_ ? registry_->find(engineBox_->currentData().toString()) : nullptr;
+    if (!selected) {
+        engineName_->setText(QStringLiteral("No engines imported"));
+        statusLabel_->setText(QStringLiteral("Import an engine in Engines to begin analysis."));
+        pauseResumeButton_->setText(QStringLiteral("Start analysis"));
+        pauseResumeButton_->setEnabled(false);
+        return;
+    }
+    pauseResumeButton_->setEnabled(true);
     if (!engine_ || !engine_->isRunning()) {
-        statusLabel_->setText(QStringLiteral("Select an engine and press Resume to begin live analysis."));
+        engineName_->setText(selected->name);
+        statusLabel_->setText(QStringLiteral("Press Start analysis to analyse with %1.").arg(selected->name));
+        pauseResumeButton_->setText(QStringLiteral("Start analysis"));
+        return;
+    }
+    if (searchState_ == SearchState::Starting) {
+        engineName_->setText(QStringLiteral("Starting %1…").arg(selected->name));
+        statusLabel_->setText(QStringLiteral("Launching %1 and negotiating UCI…").arg(selected->name));
+        pauseResumeButton_->setText(QStringLiteral("Starting…"));
+    } else if (searchState_ == SearchState::Searching) {
+        statusLabel_->setText(QStringLiteral("Analysis running…"));
+        pauseResumeButton_->setText(QStringLiteral("Pause"));
+    } else if (searchState_ == SearchState::Stopping || searchState_ == SearchState::Paused) {
+        statusLabel_->setText(QStringLiteral("Analysis paused."));
+        pauseResumeButton_->setText(QStringLiteral("Resume"));
+    } else {
+        statusLabel_->setText(QStringLiteral("Press Start analysis to analyse with %1.").arg(selected->name));
+        pauseResumeButton_->setText(QStringLiteral("Start analysis"));
     }
 }
 
@@ -526,7 +570,7 @@ void AnalysisSessionWidget::toggleAnalysis()
             searchState_ = SearchState::Stopping;
             engine_->stopSearch();
         }
-        pauseResumeButton_->setText(QStringLiteral("▶  Resume"));
+        pauseResumeButton_->setText(QStringLiteral("Resume"));
         statusLabel_->setText(QStringLiteral("Pausing analysis…"));
         return;
     }
@@ -592,7 +636,7 @@ void AnalysisSessionWidget::beginSearch()
     restartAfterStop_ = false;
     engine_->go(limits);
     setBusy(true);
-    pauseResumeButton_->setText(QStringLiteral("Ⅱ  Pause"));
+    pauseResumeButton_->setText(QStringLiteral("Pause"));
     statusLabel_->setText(QStringLiteral("Analysis running…"));
 }
 
@@ -718,7 +762,8 @@ void AnalysisSessionWidget::startAnalysis()
             });
 
     boardWidget_->setInteractive(true);
-    engineName_->setText(QStringLiteral("Starting engine…"));
+    engineName_->setText(QStringLiteral("Starting %1…").arg(profile.name));
+    pauseResumeButton_->setText(QStringLiteral("Starting…"));
     evaluationLabel_->setText(QStringLiteral("—"));
     depthLabel_->setText(QStringLiteral("—"));
     nodesValueLabel_->setText(QStringLiteral("—"));
@@ -813,7 +858,7 @@ void AnalysisSessionWidget::showError(const QString& message)
     restartAfterStop_ = false;
     searchState_ = SearchState::Idle;
     statusLabel_->setText(QStringLiteral("Engine error: ") + message);
-    pauseResumeButton_->setText(QStringLiteral("▶  Resume"));
+    pauseResumeButton_->setText(QStringLiteral("Start analysis"));
     setBusy(false);
 }
 

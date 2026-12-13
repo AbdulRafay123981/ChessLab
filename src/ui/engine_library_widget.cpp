@@ -43,9 +43,12 @@ EngineLibraryWidget::EngineLibraryWidget(engines::EngineRegistry* registry, QWid
     auto* actions = new QHBoxLayout;
     auto* add = new QPushButton(QStringLiteral("＋ Import engine"), this);
     auto* configure = new QPushButton(QStringLiteral("Configure"), this);
+    auto* redetect = new QPushButton(QStringLiteral("Re-detect"), this);
     auto* remove = new QPushButton(QStringLiteral("Remove"), this);
-    add->setFixedHeight(38); configure->setFixedHeight(38); remove->setFixedHeight(38);
-    actions->addWidget(add); actions->addWidget(configure); actions->addWidget(remove); actions->addStretch(1);
+    add->setFixedHeight(38); configure->setFixedHeight(38);
+    redetect->setFixedHeight(38); remove->setFixedHeight(38);
+    actions->addWidget(add); actions->addWidget(configure);
+    actions->addWidget(redetect); actions->addWidget(remove); actions->addStretch(1);
     root->addWidget(heading);
     root->addWidget(description);
     root->addWidget(list_, 1);
@@ -53,6 +56,7 @@ EngineLibraryWidget::EngineLibraryWidget(engines::EngineRegistry* registry, QWid
     root->addLayout(actions);
     connect(add, &QPushButton::clicked, this, &EngineLibraryWidget::importEngine);
     connect(configure, &QPushButton::clicked, this, &EngineLibraryWidget::configureSelected);
+    connect(redetect, &QPushButton::clicked, this, &EngineLibraryWidget::redetectSelected);
     connect(remove, &QPushButton::clicked, this, &EngineLibraryWidget::removeSelected);
     connect(registry_, &engines::EngineRegistry::profilesChanged, this, &EngineLibraryWidget::refresh);
     refresh();
@@ -62,13 +66,17 @@ void EngineLibraryWidget::refresh()
 {
     list_->clear();
     for (const auto& profile : registry_->profiles()) {
-        const QString author = profile.author.isEmpty()
-            ? QStringLiteral("Author unknown") : profile.author;
+        const QString metadata = !profile.metadataDetected
+            ? QStringLiteral("Metadata not yet detected")
+            : (profile.author.isEmpty() ? QStringLiteral("Author not reported") : profile.author);
+        const QString optionSummary = profile.metadataDetected
+            ? QStringLiteral("%1 options").arg(profile.discoveredOptions.size())
+            : QStringLiteral("Options not yet detected");
         auto* item = new QListWidgetItem(
-            QStringLiteral("%1  ·  %2 options\n%3\n%4")
+            QStringLiteral("%1  ·  %2\\n%3\\n%4")
                 .arg(profile.name)
-                .arg(profile.discoveredOptions.size())
-                .arg(author)
+                .arg(optionSummary)
+                .arg(metadata)
                 .arg(QDir::toNativeSeparators(profile.program)), list_);
         item->setData(Qt::UserRole, profile.id);
         item->setToolTip(profile.program);
@@ -84,7 +92,6 @@ void EngineLibraryWidget::importEngine()
             QStringLiteral("ChessLab is already identifying an engine. Please wait for it to finish."));
         return;
     }
-
     const auto path = QFileDialog::getOpenFileName(this, QStringLiteral("Import UCI engine"));
     if (path.isEmpty()) return;
     if (!QFileInfo(path).isFile()) {
@@ -92,10 +99,40 @@ void EngineLibraryWidget::importEngine()
             QStringLiteral("The selected executable could not be found."));
         return;
     }
+    engines::EngineProfile profile;
+    profile.name = QFileInfo(path).completeBaseName();
+    profile.program = path;
+    beginProbe(profile);
+}
 
-    pendingProfile_ = {};
-    pendingProfile_.name = QFileInfo(path).completeBaseName();
-    pendingProfile_.program = path;
+void EngineLibraryWidget::redetectSelected()
+{
+    if (probingEngine_) {
+        QMessageBox::information(this, QStringLiteral("Engine discovery"),
+            QStringLiteral("ChessLab is already identifying an engine. Please wait for it to finish."));
+        return;
+    }
+    const auto* item = list_->currentItem();
+    if (!item || !item->data(Qt::UserRole).isValid()) return;
+    const auto* saved = registry_->find(item->data(Qt::UserRole).toString());
+    if (!saved) return;
+    if (!QFileInfo(saved->program).isFile()) {
+        QMessageBox::warning(this, QStringLiteral("Engine discovery"),
+            QStringLiteral("The saved engine executable could not be found. The existing profile was left unchanged."));
+        return;
+    }
+    beginProbe(*saved);
+}
+
+void EngineLibraryWidget::beginProbe(const engines::EngineProfile& profile)
+{
+    pendingProfile_ = profile;
+    // Preserve the profile ID and user options. Replace discovered metadata
+    // only after a successful UCI handshake.
+    pendingProfile_.author.clear();
+    pendingProfile_.discoveredOptions.clear();
+    pendingProfile_.metadataDetected = false;
+    replacingExistingProfile_ = !profile.id.isEmpty();
     probeHandshakeComplete_ = false;
     probeFailed_ = false;
     probeError_.clear();
@@ -117,6 +154,7 @@ void EngineLibraryWidget::importEngine()
     connect(engine, &uci::EngineProcess::uciHandshakeCompleted, this,
             [this, engine] {
                 probeHandshakeComplete_ = true;
+                pendingProfile_.metadataDetected = true;
                 statusLabel_->setText(QStringLiteral("Identified %1; saving %2 discovered UCI options…")
                     .arg(pendingProfile_.name).arg(pendingProfile_.discoveredOptions.size()));
                 engine->shutdown(100, 500);
@@ -126,9 +164,7 @@ void EngineLibraryWidget::importEngine()
                 if (probeFailed_) return;
                 probeFailed_ = true;
                 probeError_ = message;
-                if (!engine->isRunning()) {
-                    finishProbe();
-                }
+                if (!engine->isRunning()) finishProbe();
             });
     connect(engine, &uci::EngineProcess::processFinished, this,
             [this](int, QProcess::ExitStatus) {
@@ -143,7 +179,7 @@ void EngineLibraryWidget::importEngine()
 
     statusLabel_->setText(QStringLiteral("Starting %1 and discovering UCI capabilities…")
         .arg(pendingProfile_.name));
-    engine->start(path);
+    engine->start(pendingProfile_.program, pendingProfile_.arguments);
 }
 
 void EngineLibraryWidget::finishProbe()
@@ -155,22 +191,28 @@ void EngineLibraryWidget::finishProbe()
 
     if (probeFailed_ || !probeHandshakeComplete_) {
         statusLabel_->setText(QStringLiteral("Engine discovery failed."));
-        QMessageBox::warning(this, QStringLiteral("Engine import failed"),
+        QMessageBox::warning(this,
+            replacingExistingProfile_ ? QStringLiteral("Engine re-detection failed")
+                                       : QStringLiteral("Engine import failed"),
             probeError_.isEmpty()
-                ? QStringLiteral("The selected executable did not complete a UCI handshake.")
+                ? QStringLiteral("The selected executable did not complete its UCI handshake. The saved profile was left unchanged.")
                 : probeError_);
+        replacingExistingProfile_ = false;
         return;
     }
-
     if (!registry_->add(pendingProfile_)) {
-        statusLabel_->setText(QStringLiteral("Engine could not be saved."));
-        QMessageBox::warning(this, QStringLiteral("Import failed"),
-            QStringLiteral("The engine profile could not be saved."));
+        statusLabel_->setText(QStringLiteral("Engine profile could not be saved."));
+        QMessageBox::warning(this, QStringLiteral("Engine discovery"),
+            QStringLiteral("The discovered metadata could not be saved. The existing profile was left unchanged."));
+        replacingExistingProfile_ = false;
         return;
     }
-
-    statusLabel_->setText(QStringLiteral("%1 imported successfully · %2 UCI options discovered.")
-        .arg(pendingProfile_.name).arg(pendingProfile_.discoveredOptions.size()));
+    const QString action = replacingExistingProfile_
+        ? QStringLiteral("Re-detected %1").arg(pendingProfile_.name)
+        : QStringLiteral("%1 imported").arg(pendingProfile_.name);
+    statusLabel_->setText(QStringLiteral("%1 · %2 UCI options discovered.")
+        .arg(action).arg(pendingProfile_.discoveredOptions.size()));
+    replacingExistingProfile_ = false;
 }
 
 void EngineLibraryWidget::configureSelected()
