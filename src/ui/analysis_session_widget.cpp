@@ -6,6 +6,7 @@
 #include "chesslab/games/pgn_codec.hpp"
 
 #include <QComboBox>
+#include <QApplication>
 #include <QFileDialog>
 #include <QFile>
 #include <QFileInfo>
@@ -35,6 +36,7 @@
 #include <QInputDialog>
 #include <QSignalBlocker>
 #include <QUrl>
+#include <QVector>
 #include <QPushButton>
 #include <QSizePolicy>
 #include <QSpinBox>
@@ -305,18 +307,13 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
 
     // Navigation shortcuts are scoped to this workspace and ignored while
     // the user is editing a text field or changing a numeric/combo value.
-    const auto addHistoryShortcut = [this](const QKeySequence& sequence,
-                                           const std::function<void()>& action) {
+    QVector<QShortcut*> historyShortcuts;
+    const auto addHistoryShortcut = [this, &historyShortcuts](
+        const QKeySequence& sequence, const std::function<void()>& action) {
         auto* shortcut = new QShortcut(sequence, this);
         shortcut->setContext(Qt::WidgetWithChildrenShortcut);
-        connect(shortcut, &QShortcut::activated, this, [this, action] {
-            QWidget* focused = focusWidget();
-            if (qobject_cast<QLineEdit*>(focused)
-                || qobject_cast<QAbstractSpinBox*>(focused)
-                || qobject_cast<QComboBox*>(focused))
-                return;
-            action();
-        });
+        connect(shortcut, &QShortcut::activated, this, action);
+        historyShortcuts.push_back(shortcut);
     };
     addHistoryShortcut(QKeySequence(Qt::Key_Left), [this] { navigateHistory(historyIndex_ - 1); });
     addHistoryShortcut(QKeySequence(Qt::Key_Right), [this] { navigateHistory(historyIndex_ + 1); });
@@ -327,6 +324,22 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     addHistoryShortcut(QKeySequence(Qt::Key_F), [this] {
         if (boardWidget_) boardWidget_->flipBoard();
     });
+
+    // Disable the shortcuts while a text/numeric/combo editor owns focus so
+    // arrows and letters keep their normal editing behaviour.
+    const auto updateHistoryShortcutAvailability =
+        [historyShortcuts](QWidget* focused) {
+            const bool editing = qobject_cast<QLineEdit*>(focused)
+                || qobject_cast<QAbstractSpinBox*>(focused)
+                || qobject_cast<QComboBox*>(focused);
+            for (auto* shortcut : historyShortcuts)
+                shortcut->setEnabled(!editing);
+        };
+    connect(qApp, &QApplication::focusChanged, this,
+            [updateHistoryShortcutAvailability](QWidget*, QWidget* focused) {
+                updateHistoryShortcutAvailability(focused);
+            });
+    updateHistoryShortcutAvailability(QApplication::focusWidget());
 
     auto* outputCard=new QFrame(side);
     outputCard->setObjectName(QStringLiteral("analysisCard"));
