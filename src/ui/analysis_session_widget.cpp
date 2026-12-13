@@ -185,8 +185,6 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
 
     auto* limits=new QHBoxLayout;
     limits->setSpacing(12);
-    auto* depthLabel=new QLabel(QStringLiteral("DEPTH"),engineCard);
-    depthLabel->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;font-weight:600;"));
     auto* pvLabel=new QLabel(QStringLiteral("MULTIPV"),engineCard);
     pvLabel->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;font-weight:700;"));
     auto* depthColumn=new QVBoxLayout; depthColumn->setSpacing(4);
