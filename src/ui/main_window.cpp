@@ -10,6 +10,7 @@
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QIcon>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -37,14 +38,17 @@ MainWindow::MainWindow(QWidget* parent)
 
     auto* navigation = new QFrame(central);
     navigation->setObjectName(QStringLiteral("navigationRail"));
-    navigation->setFixedWidth(208);
+    navigation->setFixedWidth(72);
     navigation->setStyleSheet(navigationRailStyleSheet());
     auto* nav = new QVBoxLayout(navigation);
-    nav->setContentsMargins(14, 18, 14, 16);
-    nav->setSpacing(7);
+    nav->setContentsMargins(10, 18, 10, 16);
+    nav->setSpacing(8);
 
-    auto* brand = new QLabel(QStringLiteral("♞  ChessLab"), navigation);
+    auto* brand = new QLabel(QStringLiteral("♞"), navigation);
     brand->setObjectName(QStringLiteral("navigationBrand"));
+    brand->setAlignment(Qt::AlignCenter);
+    brand->setFixedHeight(48);
+    brand->setToolTip(QStringLiteral("ChessLab"));
     nav->addWidget(brand);
 
     const QStringList labels = {
@@ -52,20 +56,31 @@ MainWindow::MainWindow(QWidget* parent)
         QStringLiteral("Engines"), QStringLiteral("Saved Games"),
         QStringLiteral("Settings")
     };
+    const QStringList iconPaths = {
+        QStringLiteral(":/icons/analysis.svg"),
+        QStringLiteral(":/icons/match.svg"),
+        QStringLiteral(":/icons/engines.svg"),
+        QStringLiteral(":/icons/saved-games.svg"),
+        QStringLiteral(":/icons/settings.svg")
+    };
     for (int i = 0; i < 5; ++i) {
-        auto* button = new QPushButton(labels[i], navigation);
+        auto* button = new QPushButton(navigation);
         button->setObjectName(QStringLiteral("navigationButton"));
         button->setCheckable(true);
-        button->setFixedHeight(42);
-        button->setIconSize(QSize(18, 18));
+        button->setFixedSize(44, 44);
+        button->setIcon(QIcon(iconPaths[i]));
+        button->setIconSize(QSize(21, 21));
+        button->setToolTip(labels[i]);
+        button->setAccessibleName(labels[i]);
         navButtons_[i] = button;
-        nav->addWidget(button);
+        nav->addWidget(button, 0, Qt::AlignHCenter);
         connect(button, &QPushButton::clicked, this, [this, i] { navigate(i); });
     }
 
     nav->addStretch(1);
-    auto* footer = new QLabel(QStringLiteral("CHESSLAB  ·  0.1.0"), navigation);
+    auto* footer = new QLabel(QStringLiteral("0.1.0"), navigation);
     footer->setObjectName(QStringLiteral("navigationFooter"));
+    footer->setAlignment(Qt::AlignCenter);
     nav->addWidget(footer);
 
     pages_ = new QStackedWidget(central);
@@ -194,7 +209,7 @@ void MainWindow::navigate(int page)
     statusBar()->setVisible(page >= 2);
     refreshNavigation();
     statusBar()->showMessage(
-        QStringLiteral("%1 workspace").arg(navButtons_[page]->text()), 2500);
+        QStringLiteral("%1 workspace").arg(navButtons_[page]->toolTip()), 2500);
 }
 
 void MainWindow::refreshNavigation()

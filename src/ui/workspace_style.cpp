@@ -51,33 +51,32 @@ QString navigationRailStyleSheet()
             border-right: 1px solid #2E3238;
         }
         QLabel#navigationBrand {
-            font-size: 17pt;
-            font-weight: 750;
+            font-size: 26pt;
+            font-weight: 700;
             color: #E8E6E1;
-            padding: 4px 2px 18px;
+            padding: 0;
         }
         QPushButton#navigationButton {
-            text-align: left;
-            padding: 0 12px;
+            text-align: center;
+            padding: 0;
             background: transparent;
             border: 0;
-            border-radius: 6px;
+            border-radius: 8px;
             color: #A6A29A;
-            font-size: 10pt;
         }
         QPushButton#navigationButton:hover {
             background: #25282D;
-            color: #E8E6E1;
+            border: 1px solid #3A3F47;
         }
         QPushButton#navigationButton:checked {
             background: #29251e;
-            color: #f0e5cf;
-            border-left: 3px solid #c9a25e;
-            font-weight: 650;
+            border: 1px solid #5A4930;
+            border-left: 3px solid #C9A25E;
         }
+        QPushButton#navigationButton:focus { border: 1px solid #C9A25E; }
         QLabel#navigationFooter {
             color: #7C7972;
-            font-size: 8pt;
+            font-size: 7pt;
             padding: 4px;
         }
     )");

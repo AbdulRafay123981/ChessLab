@@ -13,4 +13,11 @@
   <file alias="bN.svg">../assets/pieces/cburnett/bN.svg</file>
   <file alias="bP.svg">../assets/pieces/cburnett/bP.svg</file>
 </qresource>
+<qresource prefix="/icons">
+  <file alias="analysis.svg">../assets/icons/analysis.svg</file>
+  <file alias="match.svg">../assets/icons/match.svg</file>
+  <file alias="engines.svg">../assets/icons/engines.svg</file>
+  <file alias="saved-games.svg">../assets/icons/saved-games.svg</file>
+  <file alias="settings.svg">../assets/icons/settings.svg</file>
+</qresource>
 </RCC>
