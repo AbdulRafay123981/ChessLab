@@ -18,6 +18,7 @@ struct EngineProfile {
     QStringList arguments;
     QVector<uci::EngineOption> discoveredOptions;
     QMap<QString, QString> configuredOptions;
+    bool metadataDetected = false;
 };
 
 class EngineRegistry final : public QObject {
