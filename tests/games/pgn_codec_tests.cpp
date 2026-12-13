@@ -91,7 +91,7 @@ int main()
 
     const std::string collectionText =
         "[Event \"First game\"]\n[White \"Alpha\"]\n[Black \"Beta\"]\n[Result \"1-0\"]\n\n"
-        "1. e4 e5 2. Nf3 *\n\n"
+        "1. e4 e5 2. Nf3 1-0\n\n"
         "[Event \"Second game\"]\n[White \"Gamma\"]\n[Black \"Delta\"]\n[Result \"0-1\"]\n\n"
         "1. d4 d5 2. c4 e6 0-1\n";
     auto collection = PgnCodec::parseMany(collectionText);
