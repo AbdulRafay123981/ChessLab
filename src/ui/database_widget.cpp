@@ -21,6 +21,7 @@
 #include <QSaveFile>
 #include <QVBoxLayout>
 
+#include <map>
 #include <string_view>
 #include <vector>
 
@@ -478,16 +479,19 @@ void DatabaseWidget::filterGames()
         const QString itemEvent = item->data(EventRole).toString();
         const QString itemResult = item->data(ResultRole).toString();
         const QString itemVariant = item->data(VariantRole).toString();
-        bool matches = validGame
-            && (player.isEmpty()
+        const bool filtersActive = !player.isEmpty() || !event.isEmpty()
+            || !result.isEmpty() || !variant.isEmpty() || hasFrom || hasTo;
+        bool matches = !validGame
+            ? !filtersActive
+            : (player.isEmpty()
                 || white.contains(player, Qt::CaseInsensitive)
                 || black.contains(player, Qt::CaseInsensitive))
-            && (event.isEmpty()
-                || itemEvent.contains(event, Qt::CaseInsensitive))
-            && (result.isEmpty() || itemResult == result)
-            && (variant.isEmpty() || itemVariant == variant);
+                && (event.isEmpty()
+                    || itemEvent.contains(event, Qt::CaseInsensitive))
+                && (result.isEmpty() || itemResult == result)
+                && (variant.isEmpty() || itemVariant == variant);
 
-        if (matches && (hasFrom || hasTo)) {
+        if (matches && validGame && (hasFrom || hasTo)) {
             const QDate gameDate = QDate::fromString(
                 item->data(DateRole).toString(), QStringLiteral("yyyy.MM.dd"));
             // Unknown or partial PGN dates cannot be placed inside a date range.
@@ -501,6 +505,8 @@ void DatabaseWidget::filterGames()
             ++visible;
     }
 
+    if (gamesList_->currentItem() && gamesList_->currentItem()->isHidden())
+        gamesList_->setCurrentRow(-1);
     countLabel_->setText(QStringLiteral("Showing %1 of %2 games").arg(visible).arg(total));
 }
 
