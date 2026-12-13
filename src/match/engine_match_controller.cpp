@@ -243,25 +243,30 @@ void EngineMatchController::prepareEngines()
         const auto i = index(side);
         auto* engine = engines_[i];
 
-        if (config_.variant == chess::Variant::Chess960) {
-            const auto& options = discoveredOptions_[i];
-            if (std::find(options.begin(), options.end(), chess960Option)
-                == options.end()) {
-                fail(QStringLiteral("Both engines must advertise UCI_Chess960 for Chess960 matches."));
-                return;
-            }
-            engine->setOption(chess960Option, std::string("true"));
+        const auto& options = discoveredOptions_[i];
+        const bool supportsChess960 = std::find(
+            options.begin(), options.end(), chess960Option) != options.end();
+        if (config_.variant == chess::Variant::Chess960 && !supportsChess960) {
+            fail(QStringLiteral("Both engines must advertise UCI_Chess960 for Chess960 matches."));
+            return;
         }
 
-        for (const auto& [name, value] : config_.whiteEngine.options) {
-            if (side == Side::White) {
-                engine->setOption(name, value);
+        const auto applyOptions = [engine](const auto& configured) {
+            for (const auto& [name, value] : configured) {
+                // Variant selection is authoritative; a saved generic option
+                // must not silently force the engine into the wrong ruleset.
+                if (name != "UCI_Chess960") {
+                    engine->setOption(name, value);
+                }
             }
-        }
-        for (const auto& [name, value] : config_.blackEngine.options) {
-            if (side == Side::Black) {
-                engine->setOption(name, value);
-            }
+        };
+        if (side == Side::White) applyOptions(config_.whiteEngine.options);
+        else applyOptions(config_.blackEngine.options);
+
+        if (supportsChess960) {
+            engine->setOption(chess960Option,
+                config_.variant == chess::Variant::Chess960
+                    ? std::string("true") : std::string("false"));
         }
 
         engine->newGame();

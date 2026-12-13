@@ -14,10 +14,19 @@ int runFakeEngine(const QString& mode)
 {
     std::string line;
     int moveCount = 0;
+    bool testOptionApplied = false;
+    bool chess960Disabled = false;
     while (std::getline(std::cin, line)) {
         if (line == "uci") {
             std::cout << "id name ChessLab Fake " << mode.toStdString()
-                      << "\nid author ChessLab tests\nuciok\n" << std::flush;
+                      << "\nid author ChessLab tests\n"
+                      << "option name TestOption type spin default 1 min 0 max 100\n"
+                      << "option name UCI_Chess960 type check default false\n"
+                      << "uciok\n" << std::flush;
+        } else if (line == "setoption name TestOption value 42") {
+            testOptionApplied = true;
+        } else if (line == "setoption name UCI_Chess960 value false") {
+            chess960Disabled = true;
         } else if (line == "isready") {
             std::cout << "readyok\n" << std::flush;
         } else if (line.rfind("position ", 0) == 0) {
@@ -30,7 +39,11 @@ int runFakeEngine(const QString& mode)
             }
         } else if (line == "go" || line.rfind("go ", 0) == 0) {
             if (mode == QStringLiteral("crash")) return EXIT_FAILURE;
-            if (mode == QStringLiteral("illegal")) {
+            if (mode == QStringLiteral("option-check")) {
+                std::cout << "bestmove "
+                          << (testOptionApplied && chess960Disabled ? "e2e4" : "e2e5")
+                          << "\n" << std::flush;
+            } else if (mode == QStringLiteral("illegal")) {
                 std::cout << "bestmove e2e5\n" << std::flush;
             } else if (mode == QStringLiteral("wait")) {
                 // Stay alive until the controller sends quit after Stop.
@@ -157,6 +170,34 @@ void testEngineCrashForfeits()
             "engine crash is retained as the termination reason");
 }
 
+void testConfiguredOptionsAreApplied()
+{
+    using namespace chesslab::match;
+    EngineMatchController controller;
+    auto config = configFor(QStringLiteral("option-check"), QStringLiteral("wait"));
+    config.whiteEngine.options.emplace("TestOption", std::string("42"));
+    // A saved profile value must not override the selected standard variant.
+    config.whiteEngine.options.emplace("UCI_Chess960", std::string("true"));
+
+    QEventLoop loop;
+    QTimer timeout;
+    timeout.setSingleShot(true);
+    bool firstMoveObserved = false;
+    QObject::connect(&controller, &EngineMatchController::movePlayed,
+                     &loop, [&](Side, const QString& move) {
+                         firstMoveObserved = move == QStringLiteral("e2e4");
+                         loop.quit();
+                     });
+    QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
+
+    require(controller.start(config), "configured-option match starts");
+    timeout.start(5000);
+    if (!firstMoveObserved) loop.exec();
+    require(firstMoveObserved,
+            "saved engine options are applied and standard chess disables UCI_Chess960");
+    controller.stop();
+}
+
 void testInvalidConfigRejected()
 {
     using namespace chesslab::match;
@@ -182,6 +223,7 @@ int main(int argc, char* argv[])
     testStopIsNoResult();
     testIllegalMoveForfeits();
     testEngineCrashForfeits();
+    testConfiguredOptionsAreApplied();
     testInvalidConfigRejected();
     std::cout << "All ChessLab engine match controller tests passed.\n";
     return EXIT_SUCCESS;
