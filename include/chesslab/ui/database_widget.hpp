@@ -16,7 +16,7 @@ public:
     [[nodiscard]] bool savePgnText(const QString& pgnText);
 
 signals:
-    void openGameRequested(const QString& path);
+    void openGameRequested(const QString& pgnText);
 
 private:
     [[nodiscard]] QString libraryDirectory() const;
