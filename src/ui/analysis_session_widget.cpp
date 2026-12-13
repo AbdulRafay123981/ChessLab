@@ -21,6 +21,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QTableWidget>
+#include <QTabWidget>
 #include <QAbstractItemView>
 #include <QTableWidgetItem>
 #include <QHeaderView>
@@ -86,7 +87,6 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     boardLayoutColumn->addWidget(boardHost,1);
 
     auto* fenCard=new QFrame(boardHost);
-    boardHost->setBottomPanel(fenCard,52,8);
     fenCard->setFixedHeight(52);
     fenCard->setObjectName(QStringLiteral("analysisCard"));
     auto* fenRow=new QHBoxLayout(fenCard);
@@ -211,7 +211,6 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     pauseResumeButton_->setObjectName(QStringLiteral("pauseResumeButton")); pauseResumeButton_->setFixedHeight(38);
     buttons->addWidget(pauseResumeButton_,1);
     engineLayout->addLayout(buttons);
-    sideLayout->addWidget(engineCard);
     connect(pauseResumeButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::toggleAnalysis);
     connect(engineBox_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int) {
         engineError_.clear();
@@ -257,19 +256,27 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     connect(continuationBox_, qOverload<int>(&QComboBox::currentIndexChanged),
             this, &AnalysisSessionWidget::selectContinuation);
     auto* historyControls = new QHBoxLayout;
-    auto* firstMoveButton = new QPushButton(QStringLiteral("|<"), historyCard);
-    previousMoveButton_ = new QPushButton(QStringLiteral("Previous"), historyCard);
-    nextMoveButton_ = new QPushButton(QStringLiteral("Next"), historyCard);
-    auto* lastMoveButton = new QPushButton(QStringLiteral(">|"), historyCard);
-    historyLabel_ = new QLabel(QStringLiteral("Start"), historyCard);
+    historyControls->setContentsMargins(0, 4, 0, 0);
+    historyControls->setSpacing(8);
+    auto* firstMoveButton = new QPushButton(QStringLiteral("⏮"), boardColumn);
+    previousMoveButton_ = new QPushButton(QStringLiteral("‹"), boardColumn);
+    nextMoveButton_ = new QPushButton(QStringLiteral("›"), boardColumn);
+    auto* lastMoveButton = new QPushButton(QStringLiteral("⏭"), boardColumn);
+    historyLabel_ = new QLabel(QStringLiteral("Start"), boardColumn);
     historyLabel_->setObjectName(QStringLiteral("analysisEyebrow"));
+    for (auto* button : {firstMoveButton, previousMoveButton_, nextMoveButton_, lastMoveButton}) {
+        button->setFixedHeight(38);
+        button->setMinimumWidth(48);
+    }
     historyControls->addWidget(firstMoveButton);
     historyControls->addWidget(previousMoveButton_);
     historyControls->addWidget(historyLabel_, 1, Qt::AlignCenter);
     historyControls->addWidget(nextMoveButton_);
     historyControls->addWidget(lastMoveButton);
-    historyLayout->addLayout(historyControls);
-    sideLayout->addWidget(historyCard);
+    auto* moveNavigation = new QFrame(boardColumn);
+    moveNavigation->setObjectName(QStringLiteral("analysisMoveNavigation"));
+    moveNavigation->setLayout(historyControls);
+    boardLayoutColumn->addWidget(moveNavigation);
     connect(firstMoveButton, &QPushButton::clicked, this, [this] { navigateHistory(0); });
     connect(previousMoveButton_, &QPushButton::clicked, this, [this] { navigateHistory(historyIndex_ - 1); });
     connect(nextMoveButton_, &QPushButton::clicked, this, [this] { navigateHistory(historyIndex_ + 1); });
@@ -344,12 +351,71 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     linesTable_->setObjectName(QStringLiteral("analysisPvTable"));
     pvLayout->addWidget(linesTable_,1);
     outputLayout->addWidget(pvPanel,1);
-    sideLayout->addWidget(outputCard,1);
     statusLabel_=new QLabel(QStringLiteral("Load a position and choose an engine to begin."),this);
     statusLabel_->setWordWrap(false);
     statusLabel_->setFixedHeight(32);
     statusLabel_->setObjectName(QStringLiteral("analysisStatus"));
-    root->addWidget(statusLabel_);
+    statusLabel_=new QLabel(QStringLiteral("Load a position and choose an engine to begin."),this);
+    statusLabel_->setWordWrap(true);
+    statusLabel_->setObjectName(QStringLiteral("analysisStatus"));
+
+    auto* workspaceTabs = new QTabWidget(side);
+    workspaceTabs->setObjectName(QStringLiteral("analysisWorkspaceTabs"));
+    auto* analysisPage = new QWidget(workspaceTabs);
+    auto* analysisPageLayout = new QVBoxLayout(analysisPage);
+    analysisPageLayout->setContentsMargins(8, 8, 8, 8);
+    analysisPageLayout->setSpacing(0);
+
+    auto* analysisSections = new QTabWidget(analysisPage);
+    analysisSections->setObjectName(QStringLiteral("analysisSectionTabs"));
+    analysisSections->setTabPosition(QTabWidget::East);
+    analysisSections->addTab(engineCard, QStringLiteral("Engines"));
+    analysisSections->addTab(outputCard, QStringLiteral("Report"));
+
+    auto* logsPage = new QWidget(analysisSections);
+    auto* logsLayout = new QVBoxLayout(logsPage);
+    logsLayout->setContentsMargins(12, 12, 12, 12);
+    auto* logsHeading = new QLabel(QStringLiteral("Session status"), logsPage);
+    logsHeading->setObjectName(QStringLiteral("analysisSectionTitle"));
+    logsLayout->addWidget(logsHeading);
+    logsLayout->addWidget(statusLabel_);
+    logsLayout->addStretch(1);
+    analysisSections->addTab(logsPage, QStringLiteral("Logs"));
+    analysisPageLayout->addWidget(analysisSections);
+    workspaceTabs->addTab(analysisPage, QStringLiteral("Analysis"));
+
+    auto* databasePage = new QWidget(workspaceTabs);
+    auto* databaseLayout = new QVBoxLayout(databasePage);
+    databaseLayout->setContentsMargins(8, 8, 8, 8);
+    databaseLayout->addWidget(historyCard);
+    workspaceTabs->addTab(databasePage, QStringLiteral("Database"));
+
+    auto* annotatePage = new QWidget(workspaceTabs);
+    auto* annotateLayout = new QVBoxLayout(annotatePage);
+    annotateLayout->setContentsMargins(8, 8, 8, 8);
+    fenCard->setParent(annotatePage);
+    annotateLayout->addWidget(fenCard);
+    annotateLayout->addStretch(1);
+    workspaceTabs->addTab(annotatePage, QStringLiteral("Annotate"));
+
+    auto* infoPage = new QWidget(workspaceTabs);
+    auto* infoLayout = new QVBoxLayout(infoPage);
+    infoLayout->setContentsMargins(16, 16, 16, 16);
+    auto* infoHeading = new QLabel(QStringLiteral("About this workspace"), infoPage);
+    infoHeading->setObjectName(QStringLiteral("analysisSectionTitle"));
+    auto* infoText = new QLabel(
+        QStringLiteral("Analyse positions with UCI engines, review principal variations, "
+                       "browse your move history, and load or export PGN/FEN data. "
+                       "ChessLab keeps these tools in focused panels so the board remains central."),
+        infoPage);
+    infoText->setObjectName(QStringLiteral("analysisInfoText"));
+    infoText->setWordWrap(true);
+    infoLayout->addWidget(infoHeading);
+    infoLayout->addWidget(infoText);
+    infoLayout->addStretch(1);
+    workspaceTabs->addTab(infoPage, QStringLiteral("Info"));
+
+    sideLayout->addWidget(workspaceTabs, 1);
     connect(loadPositionButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::loadPosition);
     connect(importPgnButton_, &QPushButton::clicked,
             this, &AnalysisSessionWidget::importPgn);

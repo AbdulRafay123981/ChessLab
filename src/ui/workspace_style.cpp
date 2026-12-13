@@ -296,6 +296,38 @@ QString workspaceStyleSheet()
         QSplitter::handle { background: #2E3238; width: 1px; }
         QSplitter::handle:hover { background: #3A3F47; }
 
+        QTabWidget#analysisWorkspaceTabs::pane {
+            background:#1E2024; border:1px solid #2E3238; border-radius:7px;
+            top:-1px;
+        }
+        QTabWidget#analysisWorkspaceTabs QTabBar::tab {
+            background:#17181B; color:#A6A29A; padding:10px 14px;
+            border:1px solid #2E3238; border-bottom:0;
+            min-width:66px; margin-right:3px;
+        }
+        QTabWidget#analysisWorkspaceTabs QTabBar::tab:selected {
+            background:#1E2024; color:#E8E6E1;
+            border-top:2px solid #C9A25E;
+        }
+        QTabWidget#analysisWorkspaceTabs QTabBar::tab:hover:!selected {
+            background:#25282D; color:#E8E6E1;
+        }
+        QTabWidget#analysisSectionTabs::pane {
+            background:transparent; border:0;
+        }
+        QTabWidget#analysisSectionTabs QTabBar::tab {
+            background:#17181B; color:#A6A29A; padding:12px 9px;
+            border:1px solid #2E3238; border-radius:5px;
+            min-height:54px; min-width:58px; margin:3px 0;
+        }
+        QTabWidget#analysisSectionTabs QTabBar::tab:selected {
+            background:#30291f; color:#F0E5CF; border-color:#6A5433;
+        }
+        QFrame#analysisMoveNavigation {
+            background:#1E2024; border:1px solid #2E3238; border-radius:7px;
+        }
+        QLabel#analysisInfoText { color:#A6A29A; font-size:10pt; line-height:1.5; }
+
         QTableWidget {
             background: transparent; color: #E8E6E1; border: 0;
             gridline-color: #2E3238; alternate-background-color: #151c25;
