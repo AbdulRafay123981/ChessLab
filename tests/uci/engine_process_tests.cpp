@@ -150,7 +150,7 @@ int main(int argc, char* argv[])
         std::cerr << "FAILED: shutdown during process startup did not complete.\n";
         return EXIT_FAILURE;
     }
-    std::cout << "Startup-race shutdown test passed.\\n";
+    std::cout << "Startup-race shutdown test passed.\n";
 
     return EXIT_SUCCESS;
 }
