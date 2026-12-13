@@ -194,6 +194,51 @@ QString workspaceStyleSheet()
             border-radius:5px; padding:4px 10px;
         }
 
+
+        QFrame#matchPlayerStrip {
+            background:#1E2024; border:1px solid #3A3F47; border-radius:6px;
+        }
+        QLabel#matchPlayerName { color:#E8E6E1; font-weight:600; }
+        QLabel#matchClock {
+            color:#E8E6E1; font-size:17pt; font-weight:700;
+            font-family:"Consolas","Cascadia Mono",monospace;
+        }
+        QGroupBox#matchSection {
+            background:#1E2024; border:1px solid #2E3238; border-radius:8px;
+        }
+        QGroupBox#matchSection::title {
+            color:#E8E6E1; font-size:10pt; font-weight:650;
+        }
+        QLabel#matchFieldLabel {
+            color:#A6A29A; font-size:8pt; font-weight:650;
+            letter-spacing:0.4px;
+        }
+        QLabel#matchTelemetryValue { color:#E8E6E1; font-size:9pt; }
+        QLabel#matchTelemetrySide {
+            color:#A6A29A; font-size:8pt; font-weight:700;
+        }
+        QTableWidget#matchMoveTable {
+            background:#1A1C20; color:#E8E6E1; border:0;
+            gridline-color:#2E3238; alternate-background-color:#22252A;
+        }
+        QTableWidget#matchMoveTable::item { padding:5px 8px; }
+        QTableWidget#matchMoveTable QHeaderView::section {
+            background:#25282D; color:#A6A29A; border:0;
+            border-bottom:1px solid #3A3F47; padding:6px 8px;
+        }
+        QPushButton#startButton {
+            background:#3A3021; border:1px solid #6A5433; color:#F0E5CF;
+        }
+        QPushButton#startButton:hover { background:#463923; border-color:#8A6C3E; }
+        QPushButton#startButton:pressed { background:#2C251B; }
+        QPushButton#stopButton {
+            background:#25282D; border:1px solid #3A3F47; color:#C7C2B8;
+        }
+        QPushButton#stopButton:hover { background:#30291f; border-color:#5A4930; }
+        QLabel#matchStatus {
+            color:#C7C2B8; background:#1E2024; border:1px solid #2E3238;
+            border-radius:5px; padding:4px 10px;
+        }
         QScrollBar:vertical { background: transparent; width: 8px; margin: 2px 0; }
         QScrollBar::handle:vertical {
             background: #3A3F47; border-radius: 4px; min-height: 24px;
