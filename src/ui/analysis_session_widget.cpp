@@ -37,6 +37,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <utility>
 
 namespace chesslab::ui {
 namespace {
@@ -487,7 +488,12 @@ void AnalysisSessionWidget::exportPgn()
         return;
     }
     const auto pgn = games::PgnCodec::write(*gameRecord_);
-    file.write(pgn.data(), static_cast<qint64>(pgn.size()));
+    if (file.write(pgn.data(), static_cast<qint64>(pgn.size()))
+        != static_cast<qint64>(pgn.size())) {
+        QMessageBox::warning(this, QStringLiteral("Export PGN"),
+                             QStringLiteral("The PGN file could not be written completely."));
+        return;
+    }
     statusLabel_->setText(QStringLiteral("PGN exported."));
 }
 
