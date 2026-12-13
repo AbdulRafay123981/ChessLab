@@ -12,6 +12,7 @@
 #include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QSettings>
 #include <QStackedWidget>
@@ -124,6 +125,14 @@ MainWindow::MainWindow(QWidget* parent)
             [this](const QString& path) {
                 if (analysis_->loadPgnFile(path))
                     navigate(0);
+            });
+    connect(matchWorkspace, &MatchSessionWidget::saveGameRequested, this,
+            [this](const QString& pgnText) {
+                if (databases_->savePgnText(pgnText))
+                    statusBar()->showMessage(QStringLiteral("Match saved to the Saved Games library."), 5000);
+                else
+                    QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                        QStringLiteral("The completed match could not be saved to the library."));
             });
     pages_->addWidget(makePlaceholder(QStringLiteral("Settings"),
         QStringLiteral("Application-wide preferences will live here, including board appearance and default engine behaviour.")));
