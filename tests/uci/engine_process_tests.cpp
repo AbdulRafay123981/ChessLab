@@ -56,5 +56,29 @@ int main(int argc, char* argv[])
     }
 
     std::cout << "UCI handshake timeout test passed.\n";
+
+    // Start another silent child and verify shutdown escalates asynchronously.
+    bool shutdownCompleted = false;
+    QObject::connect(&engine, &chesslab::uci::EngineProcess::shutdownCompleted,
+                     &loop, [&] {
+                         shutdownCompleted = true;
+                         loop.quit();
+                     });
+    engine.setHandshakeTimeout(0);
+    engine.start(QCoreApplication::applicationFilePath(),
+                 {QStringLiteral("--silent-engine")});
+    QTimer::singleShot(100, &engine, [&engine] {
+        engine.shutdown(50, 100);
+    });
+    safetyTimeout.start(3'000);
+    loop.exec();
+    safetyTimeout.stop();
+
+    if (!shutdownCompleted || engine.isRunning()) {
+        std::cerr << "FAILED: asynchronous shutdown did not complete cleanly.\n";
+        return EXIT_FAILURE;
+    }
+
+    std::cout << "Asynchronous UCI shutdown test passed.\n";
     return EXIT_SUCCESS;
 }
