@@ -139,6 +139,7 @@ void DatabaseWidget::importPgn()
         return;
     }
     const QByteArray sourceBytes = input.readAll();
+    input.close();
     const auto validation = games::PgnCodec::parseMany(std::string_view(
         sourceBytes.constData(), static_cast<std::size_t>(sourceBytes.size())));
     if (!validation) {
@@ -207,6 +208,7 @@ void DatabaseWidget::openSelected()
     emit openGameRequested(QString::fromStdString(
         games::PgnCodec::write(*collection.records[static_cast<std::size_t>(gameIndex)])));
 }
+
 void DatabaseWidget::deleteSelected()
 {
     const auto* item = gamesList_->currentItem();
@@ -241,6 +243,7 @@ void DatabaseWidget::deleteSelected()
         return;
     }
     const QByteArray bytes = input.readAll();
+    input.close();
     auto collection = games::PgnCodec::parseMany(std::string_view(
         bytes.constData(), static_cast<std::size_t>(bytes.size())));
     if (!collection || static_cast<std::size_t>(gameIndex) >= collection.records.size()) {
@@ -273,6 +276,7 @@ void DatabaseWidget::deleteSelected()
     }
     refreshGames();
 }
+
 void DatabaseWidget::refreshGames()
 {
     gamesList_->clear();
