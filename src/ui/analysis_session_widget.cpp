@@ -216,9 +216,15 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
         updateEngineIndicator();
     });
     connect(engineBox_,&QComboBox::activated,this,[this](int){
+        // Selecting an engine while idle should only change the selection.
+        // Replace a live process only when the user was already analysing.
         const bool shouldResume = desiredSearching_ || searchState_ == SearchState::Searching;
-        startAnalysis();
-        desiredSearching_ = shouldResume;
+        if (engine_ && engine_->isRunning()) {
+            startAnalysis();
+            desiredSearching_ = shouldResume;
+        } else {
+            updateEngineIndicator();
+        }
     });
 
     auto* historyCard = new QFrame(side);
@@ -852,7 +858,7 @@ void AnalysisSessionWidget::showError(const QString& message)
     restartAfterStop_ = false;
     searchState_ = SearchState::Idle;
     statusLabel_->setText(QStringLiteral("Engine error: ") + message);
-    pauseResumeButton_->setText(QStringLiteral("▶  Resume"));
+    pauseResumeButton_->setText(QStringLiteral("Start analysis"));
     setBusy(false);
 }
 
