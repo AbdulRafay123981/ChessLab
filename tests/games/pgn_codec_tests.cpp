@@ -40,9 +40,11 @@ int main()
     const auto& e4 = *parsed.record->root().mainlineChild;
     require(e4.sanMove == "e4", "store canonical SAN");
     require(e4.comment == "King pawn opening", "preserve brace comments");
-    require(e4.children.size() == 2, "retain alternative first moves");
-    require(e4.children[1]->sanMove == "d4", "store variation branch");
-    require(e4.children[1]->mainlineChild != nullptr,
+    require(parsed.record->root().children.size() == 2,
+            "retain alternative first moves at the root");
+    require(parsed.record->root().children[1]->sanMove == "d4",
+            "store variation branch");
+    require(parsed.record->root().children[1]->mainlineChild != nullptr,
             "continue the variation mainline");
 
     const auto mainline = parsed.record->mainline();
