@@ -4,7 +4,11 @@
 
 namespace chesslab::ui {
 
-// Common visual language for every Match and Analysis workspace.
+// Shared visual language for the Match and Analysis workspaces.
 [[nodiscard]] QString workspaceStyleSheet();
+
+// Application chrome is kept separate from workspace-specific controls.
+[[nodiscard]] QString applicationChromeStyleSheet();
+[[nodiscard]] QString navigationRailStyleSheet();
 
 } // namespace chesslab::ui
