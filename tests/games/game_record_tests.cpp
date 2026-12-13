@@ -90,7 +90,8 @@ void testVariationsAndMainlineSelection()
     require(record.setCurrent(root) && record.goToMainlineChild()
                 && record.current() == d4Node,
             "navigation follows the newly selected mainline");
-    require(record.selectChild(0) && record.current() == e4Node,
+    require(record.setCurrent(root) && record.selectChild(0)
+                && record.current() == e4Node,
             "a variation can be selected by child index");
 }
 
