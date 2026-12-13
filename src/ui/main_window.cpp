@@ -252,8 +252,7 @@ void MainWindow::restoreWindowState()
         currentPage_ = 0;
 
     const int startupPage = settings.value(QStringLiteral("window/startupPage"), 0).toInt();
-    if (startupPage >= 0 && startupPage < 5)
-        currentPage_ = startupPage;
+    currentPage_ = (startupPage >= 0 && startupPage < 5) ? startupPage : 0;
 }
 
 void MainWindow::closeEvent(QCloseEvent* event)
