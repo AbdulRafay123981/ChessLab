@@ -230,6 +230,15 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     moveList_->setMaximumHeight(150);
     moveList_->setStyleSheet(QStringLiteral("QListWidget{background:#141b24;border:1px solid #2a3340;border-radius:5px;padding:3px;} QListWidget::item{padding:4px;color:#c9d1d9;} QListWidget::item:selected{background:#34465b;color:#ffffff;}"));
     historyLayout->addWidget(moveList_);
+    auto* continuationLabel = new QLabel(QStringLiteral("CONTINUATIONS"), historyCard);
+    continuationLabel->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;font-weight:600;"));
+    historyLayout->addWidget(continuationLabel);
+    continuationBox_ = new QComboBox(historyCard);
+    continuationBox_->setFixedHeight(34);
+    continuationBox_->setToolTip(QStringLiteral("Choose the main move or an alternative continuation from the current position."));
+    historyLayout->addWidget(continuationBox_);
+    connect(continuationBox_, qOverload<int>(&QComboBox::currentIndexChanged),
+            this, &AnalysisSessionWidget::selectContinuation);
     auto* historyControls = new QHBoxLayout;
     auto* firstMoveButton = new QPushButton(QStringLiteral("|<"), historyCard);
     previousMoveButton_ = new QPushButton(QStringLiteral("Previous"), historyCard);
@@ -991,6 +1000,119 @@ void AnalysisSessionWidget::refreshHistoryControls()
     nextMoveButton_->setEnabled(historyIndex_ + 1 < static_cast<int>(positionHistory_.size()));
     historyLabel_->setText(historyIndex_ == 0 ? QStringLiteral("Start")
         : QStringLiteral("%1 / %2").arg(historyIndex_).arg(moveHistory_.size()));
+    refreshContinuationChoices();
+}
+
+void AnalysisSessionWidget::refreshContinuationChoices()
+{
+    if (!continuationBox_)
+        return;
+
+    const QSignalBlocker blocker(continuationBox_);
+    continuationBox_->clear();
+    if (!gameRecord_ || historyIndex_ < 0
+        || static_cast<std::size_t>(historyIndex_) >= historyNodes_.size()) {
+        continuationBox_->addItem(QStringLiteral("No game record"));
+        continuationBox_->setEnabled(false);
+        return;
+    }
+
+    const auto* node = historyNodes_[static_cast<std::size_t>(historyIndex_)];
+    if (!node || node->children.empty()) {
+        continuationBox_->addItem(QStringLiteral("No alternatives here"));
+        continuationBox_->setEnabled(false);
+        return;
+    }
+
+    continuationBox_->setEnabled(true);
+    int selectedIndex = 0;
+    for (std::size_t i = 0; i < node->children.size(); ++i) {
+        const auto* child = node->children[i].get();
+        const bool isMainline = child == node->mainlineChild;
+        const QString prefix = isMainline
+            ? QStringLiteral("Main line · ")
+            : QStringLiteral("Variation · ");
+        continuationBox_->addItem(
+            prefix + QString::fromStdString(child->sanMove),
+            static_cast<int>(i));
+        if (isMainline)
+            selectedIndex = static_cast<int>(i);
+    }
+    continuationBox_->setCurrentIndex(selectedIndex);
+}
+
+void AnalysisSessionWidget::selectContinuation(int childIndex)
+{
+    if (!gameRecord_ || childIndex < 0 || historyIndex_ < 0
+        || static_cast<std::size_t>(historyIndex_) >= historyNodes_.size())
+        return;
+
+    auto* branchPoint = historyNodes_[static_cast<std::size_t>(historyIndex_)];
+    if (!branchPoint || static_cast<std::size_t>(childIndex) >= branchPoint->children.size())
+        return;
+
+    auto* selected = branchPoint->children[static_cast<std::size_t>(childIndex)].get();
+    if (!gameRecord_->setMainlineChild(branchPoint, selected))
+        return;
+
+    chess::Position rebuilt;
+    if (!rebuilt.loadFen(gameRecord_->root().fen, gameRecord_->variant()))
+        return;
+
+    positionHistory_.clear();
+    moveHistory_.clear();
+    sanHistory_.clear();
+    historyNodes_.clear();
+    positionHistory_.push_back(rebuilt);
+    historyNodes_.push_back(const_cast<games::GameNode*>(&gameRecord_->root()));
+
+    int selectedPly = 0;
+    for (const auto* move : gameRecord_->mainline()) {
+        if (!rebuilt.playUci(move->uciMove)) {
+            statusLabel_->setText(QStringLiteral("Could not replay the selected variation."));
+            return;
+        }
+        moveHistory_.push_back(move->uciMove);
+        sanHistory_.push_back(move->sanMove);
+        positionHistory_.push_back(rebuilt);
+        historyNodes_.push_back(const_cast<games::GameNode*>(move));
+        ++selectedPly;
+        if (move == selected)
+            selectedPly = static_cast<int>(moveHistory_.size());
+    }
+
+    historyIndex_ = selectedPly;
+    if (historyIndex_ >= static_cast<int>(positionHistory_.size()))
+        historyIndex_ = static_cast<int>(positionHistory_.size()) - 1;
+    gameRecord_->setCurrent(historyNodes_[static_cast<std::size_t>(historyIndex_)]);
+    position_ = positionHistory_[static_cast<std::size_t>(historyIndex_)];
+    lastMoveUci_ = historyIndex_ > 0
+        ? moveHistory_[static_cast<std::size_t>(historyIndex_ - 1)]
+        : std::string();
+
+    selectedSquare_ = -1;
+    boardWidget_->setSelectedSquare(-1, -1);
+    boardWidget_->setLegalMoveSquares({});
+    renderBoard(position_.fen());
+    boardWidget_->setLastMoveSquares(QPoint(-1, -1), QPoint(-1, -1));
+    if (lastMoveUci_.size() >= 4) {
+        const auto fileOf = [](char value) { return static_cast<int>(value - 'a'); };
+        const auto rankOf = [](char value) { return 8 - static_cast<int>(value - '0'); };
+        boardWidget_->setLastMoveSquares(
+            QPoint(fileOf(lastMoveUci_[0]), rankOf(lastMoveUci_[1])),
+            QPoint(fileOf(lastMoveUci_[2]), rankOf(lastMoveUci_[3])));
+    }
+    fenInput_->setText(QString::fromStdString(position_.fen()));
+    evaluationLabel_->setText(QStringLiteral("—"));
+    depthLabel_->setText(QStringLiteral("—"));
+    nodesValueLabel_->setText(QStringLiteral("—"));
+    npsValueLabel_->setText(QStringLiteral("—"));
+    linesTable_->setRowCount(0);
+    analysisLines_.clear();
+    statusLabel_->setText(QStringLiteral("Variation selected. Exploring this continuation."));
+    refreshHistoryControls();
+    if (engine_ && engine_->isRunning())
+        requestSearch();
 }
 
 void AnalysisSessionWidget::refreshLegalMoveHints()
