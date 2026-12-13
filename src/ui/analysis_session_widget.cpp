@@ -400,14 +400,18 @@ bool AnalysisSessionWidget::loadPgnFile(const QString& path)
 {
     if (path.isEmpty())
         return false;
-
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         QMessageBox::warning(this, QStringLiteral("Import PGN"),
                              QStringLiteral("Could not open the selected file."));
         return false;
     }
-    const QByteArray bytes = file.readAll();
+    return loadPgnText(QString::fromUtf8(file.readAll()));
+}
+
+bool AnalysisSessionWidget::loadPgnText(const QString& pgnText)
+{
+    const QByteArray bytes = pgnText.toUtf8();
     auto parsed = games::PgnCodec::parse(
         std::string_view(bytes.constData(), static_cast<std::size_t>(bytes.size())));
     if (!parsed) {
