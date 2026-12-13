@@ -465,6 +465,7 @@ void DatabaseWidget::filterGames()
     if (hasFrom && hasTo && from > to) {
         for (int i = 0; i < gamesList_->count(); ++i)
             gamesList_->item(i)->setHidden(true);
+        gamesList_->setCurrentRow(-1);
         countLabel_->setText(QStringLiteral("Invalid date range: From must not be after To."));
         return;
     }
@@ -507,7 +508,7 @@ void DatabaseWidget::filterGames()
 
     if (gamesList_->currentItem() && gamesList_->currentItem()->isHidden())
         gamesList_->setCurrentRow(-1);
-    countLabel_->setText(QStringLiteral("Showing %1 of %2 games").arg(visible).arg(total));
+    countLabel_->setText(QStringLiteral("Showing %1 of %2 entries").arg(visible).arg(total));
 }
 
 void DatabaseWidget::clearFilters()
