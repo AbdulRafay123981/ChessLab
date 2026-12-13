@@ -213,6 +213,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     sideLayout->addWidget(engineCard);
     connect(pauseResumeButton_,&QPushButton::clicked,this,&AnalysisSessionWidget::toggleAnalysis);
     connect(engineBox_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int) {
+        engineError_.clear();
         updateEngineIndicator();
     });
     connect(engineBox_,&QComboBox::activated,this,[this](int){
@@ -367,6 +368,12 @@ void AnalysisSessionWidget::updateEngineIndicator()
         return;
     }
     pauseResumeButton_->setEnabled(true);
+    if (!engineError_.empty() && (!engine_ || !engine_->isRunning())) {
+        engineName_->setText(QStringLiteral("Engine error"));
+        statusLabel_->setText(QStringLiteral("Engine error: ") + QString::fromStdString(engineError_));
+        pauseResumeButton_->setText(QStringLiteral("Start analysis"));
+        return;
+    }
     if (!engine_ || !engine_->isRunning()) {
         engineName_->setText(selected->name);
         statusLabel_->setText(QStringLiteral("Press Start analysis to analyse with %1.").arg(selected->name));
@@ -667,6 +674,7 @@ void AnalysisSessionWidget::startAnalysis()
         return;
     }
     const auto profile=*selected;
+    engineError_.clear();
 
     if (replacingEngine_) {
         return;
@@ -759,7 +767,10 @@ void AnalysisSessionWidget::startAnalysis()
                     searchState_ = SearchState::Idle;
                     desiredSearching_ = false;
                     setBusy(false);
-                    statusLabel_->setText(QStringLiteral("Engine process exited."));
+                    engineError_ = "Engine process exited.";
+                    engineName_->setText(QStringLiteral("Engine error"));
+                    statusLabel_->setText(QStringLiteral("Engine error: ") + QString::fromStdString(engineError_));
+                    pauseResumeButton_->setText(QStringLiteral("Start analysis"));
                 }
             });
 
@@ -859,6 +870,7 @@ void AnalysisSessionWidget::showError(const QString& message)
     desiredSearching_ = false;
     restartAfterStop_ = false;
     searchState_ = SearchState::Idle;
+    engineError_ = message.toStdString();
     statusLabel_->setText(QStringLiteral("Engine error: ") + message);
     pauseResumeButton_->setText(QStringLiteral("Start analysis"));
     setBusy(false);
