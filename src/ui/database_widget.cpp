@@ -212,20 +212,66 @@ void DatabaseWidget::deleteSelected()
     if (!item)
         return;
     const QString path = item->data(Qt::UserRole).toString();
+    const int gameIndex = item->data(Qt::UserRole + 1).toInt();
+    const QString targetName = gameIndex >= 0
+        ? QStringLiteral("this game from the collection")
+        : QStringLiteral("the invalid PGN file");
     const auto answer = QMessageBox::question(
         this, QStringLiteral("Delete saved game"),
-        QStringLiteral("Remove '%1' from the ChessLab library?")
-            .arg(QFileInfo(path).fileName()));
+        QStringLiteral("Remove %1 '%2' from the ChessLab library?")
+            .arg(targetName, QFileInfo(path).fileName()));
     if (answer != QMessageBox::Yes)
         return;
-    if (!QFile::remove(path)) {
-        QMessageBox::warning(this, QStringLiteral("Saved Games"),
-                             QStringLiteral("The selected file could not be deleted."));
+
+    if (gameIndex < 0) {
+        if (!QFile::remove(path)) {
+            QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                                 QStringLiteral("The selected file could not be deleted."));
+            return;
+        }
+        refreshGames();
         return;
+    }
+
+    QFile input(path);
+    if (!input.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                             QStringLiteral("Could not read the selected collection."));
+        return;
+    }
+    const QByteArray bytes = input.readAll();
+    auto collection = games::PgnCodec::parseMany(std::string_view(
+        bytes.constData(), static_cast<std::size_t>(bytes.size())));
+    if (!collection || static_cast<std::size_t>(gameIndex) >= collection.records.size()) {
+        QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                             QStringLiteral("The selected game could not be found."));
+        return;
+    }
+    if (collection.records.size() == 1) {
+        if (!QFile::remove(path)) {
+            QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                                 QStringLiteral("The selected file could not be deleted."));
+            return;
+        }
+    } else {
+        std::vector<const games::GameRecord*> remaining;
+        remaining.reserve(collection.records.size() - 1);
+        for (std::size_t i = 0; i < collection.records.size(); ++i) {
+            if (i != static_cast<std::size_t>(gameIndex))
+                remaining.push_back(collection.records[i].get());
+        }
+        const QByteArray updated = QByteArray::fromStdString(
+            games::PgnCodec::writeMany(remaining));
+        QSaveFile output(path);
+        if (!output.open(QIODevice::WriteOnly | QIODevice::Text)
+            || output.write(updated) != updated.size() || !output.commit()) {
+            QMessageBox::warning(this, QStringLiteral("Saved Games"),
+                                 QStringLiteral("The collection could not be updated."));
+            return;
+        }
     }
     refreshGames();
 }
-
 void DatabaseWidget::refreshGames()
 {
     gamesList_->clear();
