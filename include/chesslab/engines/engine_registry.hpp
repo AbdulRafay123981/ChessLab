@@ -1,6 +1,9 @@
 #pragma once
 
+#include "chesslab/uci/protocol.hpp"
+
 #include <QObject>
+#include <QMap>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -10,8 +13,11 @@ namespace chesslab::engines {
 struct EngineProfile {
     QString id;
     QString name;
+    QString author;
     QString program;
     QStringList arguments;
+    QVector<uci::EngineOption> discoveredOptions;
+    QMap<QString, QString> configuredOptions;
 };
 
 class EngineRegistry final : public QObject {
