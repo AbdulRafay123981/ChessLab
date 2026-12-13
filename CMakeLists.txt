@@ -121,6 +121,10 @@ target_link_libraries(chesslab
         chesslab_match_controller
 )
 
+if(WIN32)
+    target_link_libraries(chesslab PRIVATE dwmapi)
+endif()
+
 if(MSVC)
     target_compile_options(chesslab_chess PRIVATE /W4 /permissive-)
     target_compile_options(chesslab_match PRIVATE /W4 /permissive-)
