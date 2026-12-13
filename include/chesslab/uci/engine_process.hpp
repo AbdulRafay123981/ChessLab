@@ -6,6 +6,7 @@
 #include <QObject>
 #include <QProcess>
 #include <QStringList>
+#include <QTimer>
 
 #include <cstdint>
 #include <optional>
@@ -38,6 +39,7 @@ public:
     EngineProcess& operator=(const EngineProcess&) = delete;
 
     void start(const QString& program, const QStringList& arguments = {});
+    void setHandshakeTimeout(int timeoutMs);
     void requestReady();
     void setOption(const std::string& name,
                    const std::optional<std::string>& value = std::nullopt);
@@ -74,7 +76,9 @@ private:
     void processLine(const QByteArray& line);
 
     QProcess* process_;
+    QTimer* handshakeTimer_;
     QByteArray outputBuffer_;
+    int handshakeTimeoutMs_ = 10'000;
     bool uciReady_ = false;
 };
 
