@@ -37,6 +37,23 @@ EngineProcess::EngineProcess(QObject* parent)
 
     handshakeTimer_ = new QTimer(this);
     handshakeTimer_->setSingleShot(true);
+    shutdownTimer_ = new QTimer(this);
+    shutdownTimer_->setSingleShot(true);
+    killTimer_ = new QTimer(this);
+    killTimer_->setSingleShot(true);
+
+    connect(shutdownTimer_, &QTimer::timeout, this, [this] {
+        if (!shuttingDown_ || process_->state() == QProcess::NotRunning) {
+            return;
+        }
+        process_->terminate();
+        killTimer_->start(terminateTimeoutMs_);
+    });
+    connect(killTimer_, &QTimer::timeout, this, [this] {
+        if (shuttingDown_ && process_->state() != QProcess::NotRunning) {
+            process_->kill();
+        }
+    });
     connect(handshakeTimer_, &QTimer::timeout, this, [this] {
         if (uciReady_ || process_->state() == QProcess::NotRunning) {
             return;
@@ -68,24 +85,27 @@ EngineProcess::EngineProcess(QObject* parent)
     connect(process_, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
             this, [this](int exitCode, QProcess::ExitStatus status) {
                 handshakeTimer_->stop();
+                shutdownTimer_->stop();
+                killTimer_->stop();
                 uciReady_ = false;
                 emit processFinished(exitCode, status);
+                if (shuttingDown_) {
+                    shuttingDown_ = false;
+                    emit shutdownCompleted();
+                }
             });
 }
 
 EngineProcess::~EngineProcess()
 {
-    if (process_->state() == QProcess::NotRunning) {
-        return;
-    }
-
-    writeCommand(QStringLiteral("quit"));
-    if (!process_->waitForFinished(500)) {
-        process_->terminate();
-        if (!process_->waitForFinished(500)) {
-            process_->kill();
-            process_->waitForFinished(500);
-        }
+    // Normal shutdown is asynchronous through shutdown(). Destruction is the
+    // emergency fallback: request immediate termination rather than blocking
+    // the GUI thread through several waitForFinished() intervals.
+    handshakeTimer_->stop();
+    shutdownTimer_->stop();
+    killTimer_->stop();
+    if (process_->state() != QProcess::NotRunning) {
+        process_->kill();
     }
 }
 
@@ -197,6 +217,38 @@ void EngineProcess::stopSearch()
 void EngineProcess::quit()
 {
     writeCommand(QStringLiteral("quit"));
+}
+
+void EngineProcess::shutdown(int gracefulTimeoutMs, int terminateTimeoutMs)
+{
+    if (process_->state() == QProcess::NotRunning) {
+        if (shuttingDown_) {
+            shuttingDown_ = false;
+            emit shutdownCompleted();
+        }
+        return;
+    }
+
+    if (shuttingDown_) {
+        return;
+    }
+
+    shuttingDown_ = true;
+    handshakeTimer_->stop();
+    terminateTimeoutMs_ = std::max(0, terminateTimeoutMs);
+
+    // UCI engines should stop an active search before exiting. quit follows
+    // immediately; the timers provide bounded escalation for unresponsive
+    // processes without blocking the caller's event loop.
+    writeCommand(QStringLiteral("stop"));
+    writeCommand(QStringLiteral("quit"));
+
+    if (gracefulTimeoutMs <= 0) {
+        process_->terminate();
+        killTimer_->start(terminateTimeoutMs_);
+    } else {
+        shutdownTimer_->start(gracefulTimeoutMs);
+    }
 }
 
 bool EngineProcess::isRunning() const
