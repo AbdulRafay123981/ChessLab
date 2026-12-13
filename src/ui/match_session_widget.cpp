@@ -80,12 +80,7 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     : QWidget(parent), registry_(registry)
 {
     setMinimumSize(900, 620);
-    setStyleSheet(workspaceStyleSheet() + QStringLiteral(R"(
-        QPushButton#startButton { background:#25282D; border-color:#3A3F47; color:#E8E6E1; }
-        QPushButton#startButton:hover { background:#303d4d; }
-        QPushButton#stopButton { background:#25282D; border-color:#3A3F47; color:#E8E6E1; }
-        QPushButton#stopButton:hover { background:#2a3645; }
-    )"));
+    setStyleSheet(workspaceStyleSheet());
 
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(0,0,0,0);
@@ -99,7 +94,7 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
                                       QLabel*& clockLabel, QFrame*& frame) {
         frame = new QFrame(boardHost);
         frame->setObjectName(QStringLiteral("playerStrip"));
-        frame->setStyleSheet(QStringLiteral("QFrame#playerStrip{background:#161b22;border:1px solid #30363d;border-radius:6px;}"));
+        frame->setObjectName(QStringLiteral("matchPlayerStrip"));
         auto* row = new QHBoxLayout(frame);
         row->setContentsMargins(10,2,10,2); row->setSpacing(8);
         auto* dot = new QLabel(side==QStringLiteral("WHITE") ? QStringLiteral("●") : QStringLiteral("○"),frame);
@@ -107,10 +102,10 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
             ? QStringLiteral("color:#e6edf3;font-size:11pt;")
             : QStringLiteral("color:#E8E6E1;font-size:13pt;"));
         nameLabel = new QLabel(side+QStringLiteral("  ·  Engine not selected"),frame);
-        nameLabel->setStyleSheet(QStringLiteral("color:#E8E6E1;font-weight:600;"));
+        nameLabel->setObjectName(QStringLiteral("matchPlayerName"));
         clockLabel = new QLabel(QStringLiteral("--:--.---"),frame);
         clockLabel->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
-        clockLabel->setStyleSheet(QStringLiteral("color:#e6edf3;font-size:17pt;font-weight:700;font-family:'Consolas','Cascadia Mono',monospace;"));
+        clockLabel->setObjectName(QStringLiteral("matchClock"));
         row->addWidget(dot); row->addWidget(nameLabel,1); row->addWidget(clockLabel);
     };
     auto* blackStrip = static_cast<QFrame*>(nullptr);
@@ -127,11 +122,11 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     auto* sideLayout = workspace->sidebarLayout();
 
     auto* setup=new QGroupBox(QStringLiteral("Match setup"),sidebar);
+    setup->setObjectName(QStringLiteral("matchSection"));
     auto* setupLayout=new QVBoxLayout(setup);
     setupLayout->setContentsMargins(10,13,10,9); setupLayout->setSpacing(7);
     auto addEngineRow=[this,setupLayout,setup](const QString& side,QComboBox*& box) {
-        auto* label=new QLabel(side,setup); label->setFixedWidth(68);
-        label->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;font-weight:400;"));
+        auto* label=new QLabel(side,setup); label->setObjectName(QStringLiteral("matchFieldLabel")); label->setFixedWidth(68);
         box=new QComboBox(setup); box->setFixedHeight(34);
         auto* row=new QHBoxLayout; row->setSpacing(6);
         row->addWidget(label); row->addWidget(box,1);
@@ -148,8 +143,7 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
 
     auto* timeRow=new QHBoxLayout;
     timeRow->setSpacing(6);
-    auto* timeLabel=new QLabel(QStringLiteral("TIME"),setup); timeLabel->setFixedWidth(68);
-    timeLabel->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;font-weight:400;"));
+    auto* timeLabel=new QLabel(QStringLiteral("TIME"),setup); timeLabel->setObjectName(QStringLiteral("matchFieldLabel")); timeLabel->setFixedWidth(68);
     timeControlBox_=new QComboBox(setup);
     timeControlBox_->addItems({QStringLiteral("Bullet  ·  1+0"),QStringLiteral("Bullet  ·  2+1"),
         QStringLiteral("Blitz   ·  3+0"),QStringLiteral("Blitz   ·  3+2"),QStringLiteral("Blitz   ·  5+0"),
@@ -163,8 +157,8 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     auto* variantRow = new QHBoxLayout;
     variantRow->setSpacing(6);
     auto* variantLabel = new QLabel(QStringLiteral("VARIANT"), setup);
+    variantLabel->setObjectName(QStringLiteral("matchFieldLabel"));
     variantLabel->setFixedWidth(68);
-    variantLabel->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;font-weight:400;"));
     variantBox_ = new QComboBox(setup);
     variantBox_->addItem(QStringLiteral("Standard Chess"),
                          static_cast<int>(chess::Variant::Standard));
@@ -178,8 +172,8 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     auto* chess960Row = new QHBoxLayout;
     chess960Row->setSpacing(6);
     chess960IndexLabel_ = new QLabel(QStringLiteral("960 INDEX"), setup);
+    chess960IndexLabel_->setObjectName(QStringLiteral("matchFieldLabel"));
     chess960IndexLabel_->setFixedWidth(68);
-    chess960IndexLabel_->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;font-weight:400;"));
     chess960IndexBox_ = new QSpinBox(setup);
     chess960IndexBox_->setRange(0, 959);
     chess960IndexBox_->setValue(518);
@@ -199,25 +193,27 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     sideLayout->addWidget(setup);
 
     auto* telemetry=new QGroupBox(QStringLiteral("Engine telemetry"),sidebar);
+    telemetry->setObjectName(QStringLiteral("matchSection"));
     auto* telemetryLayout=new QVBoxLayout(telemetry);
     telemetryLayout->setContentsMargins(10,10,10,8); telemetryLayout->setSpacing(3);
     auto addTelemetry=[telemetry,telemetryLayout](const QString& side,QLabel*& info) {
         auto* row=new QHBoxLayout;
-        auto* label=new QLabel(side,telemetry); label->setFixedWidth(48);
-        label->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;font-weight:700;"));
-        info=new QLabel(QStringLiteral("Waiting for match"),telemetry); info->setWordWrap(true);
-        info->setMinimumHeight(24); info->setStyleSheet(QStringLiteral("color:#E8E6E1;font-size:8pt;"));
+        auto* label=new QLabel(side,telemetry); label->setObjectName(QStringLiteral("matchTelemetrySide")); label->setFixedWidth(48);
+        info=new QLabel(QStringLiteral("Waiting for match"),telemetry); info->setObjectName(QStringLiteral("matchTelemetryValue")); info->setWordWrap(true);
+        info->setMinimumHeight(24);
         row->addWidget(label); row->addWidget(info,1); telemetryLayout->addLayout(row);
     };
     addTelemetry(QStringLiteral("WHITE"),whiteInfoLabel_);
     auto* separator=new QFrame(telemetry); separator->setFrameShape(QFrame::HLine);
-    separator->setStyleSheet(QStringLiteral("color:#30363d;")); telemetryLayout->addWidget(separator);
+    separator->setStyleSheet(QStringLiteral("color:#2E3238;")); telemetryLayout->addWidget(separator);
     addTelemetry(QStringLiteral("BLACK"),blackInfoLabel_);
     sideLayout->addWidget(telemetry);
 
     auto* moves=new QGroupBox(QStringLiteral("Move list"),sidebar);
+    moves->setObjectName(QStringLiteral("matchSection"));
     auto* movesLayout=new QVBoxLayout(moves); movesLayout->setContentsMargins(8,13,8,8);
     moveTable_=new QTableWidget(0,3,moves);
+    moveTable_->setObjectName(QStringLiteral("matchMoveTable"));
     moveTable_->setHorizontalHeaderLabels({QStringLiteral("#"),QStringLiteral("White"),QStringLiteral("Black")});
     moveTable_->verticalHeader()->setVisible(false);
     moveTable_->horizontalHeader()->setStretchLastSection(false);
@@ -252,7 +248,7 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
 
     statusLabel_=new QLabel(QStringLiteral("Choose an engine for each side, then start a match."),this);
     statusLabel_->setWordWrap(false); statusLabel_->setFixedHeight(32);
-    statusLabel_->setStyleSheet(QStringLiteral("color:#E8E6E1;background:#161b22;border:1px solid #30363d;border-radius:5px;padding:4px 10px;"));
+    statusLabel_->setObjectName(QStringLiteral("matchStatus"));
     root->addWidget(statusLabel_);
 
     renderBoard("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
