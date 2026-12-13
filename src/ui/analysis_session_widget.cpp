@@ -411,68 +411,17 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     statusLabel_->setWordWrap(true);
     statusLabel_->setObjectName(QStringLiteral("analysisStatus"));
 
-    // Primary workspace tabs mirror the reference's broad navigation structure.
+    // Keep engine controls and live engine output together in one focused panel.
     auto* workspaceTabs = new QTabWidget(side);
     workspaceTabs->setObjectName(QStringLiteral("analysisWorkspaceTabs"));
 
-    // Analysis is the main working view: live engine output above the move list.
-    auto* analysisPage = new QWidget(workspaceTabs);
-    auto* analysisPageLayout = new QVBoxLayout(analysisPage);
-    analysisPageLayout->setContentsMargins(6, 6, 6, 6);
-    analysisPageLayout->setSpacing(8);
-
-    auto* analysisPanel = new QWidget(analysisPage);
-    auto* analysisPanelLayout = new QHBoxLayout(analysisPanel);
-    analysisPanelLayout->setContentsMargins(0, 0, 0, 0);
-    analysisPanelLayout->setSpacing(8);
-
-    auto* analysisSections = new QStackedWidget(analysisPanel);
-    analysisSections->setObjectName(QStringLiteral("analysisSectionStack"));
-    analysisSections->addWidget(engineCard); // Engines
-    analysisSections->addWidget(outputCard); // Report
-
-    auto* logsPage = new QWidget(analysisSections);
-    auto* logsLayout = new QVBoxLayout(logsPage);
-    logsLayout->setContentsMargins(12, 12, 12, 12);
-    auto* logsHeading = new QLabel(QStringLiteral("Session log"), logsPage);
-    logsHeading->setObjectName(QStringLiteral("analysisSectionTitle"));
-    logsLayout->addWidget(logsHeading);
-    logsLayout->addWidget(statusLabel_);
-    logsLayout->addStretch(1);
-    analysisSections->addWidget(logsPage);
-
-    auto* analysisSideRail = new QWidget(analysisPanel);
-    analysisSideRail->setObjectName(QStringLiteral("analysisSideRail"));
-    analysisSideRail->setFixedWidth(88);
-    auto* analysisSideRailLayout = new QVBoxLayout(analysisSideRail);
-    analysisSideRailLayout->setContentsMargins(0, 4, 0, 0);
-    analysisSideRailLayout->setSpacing(5);
-    auto* enginesTabButton = new QPushButton(QStringLiteral("Engines"), analysisSideRail);
-    auto* reportTabButton = new QPushButton(QStringLiteral("Report"), analysisSideRail);
-    auto* logsTabButton = new QPushButton(QStringLiteral("Logs"), analysisSideRail);
-    const QList<QPushButton*> analysisTabButtons{enginesTabButton, reportTabButton, logsTabButton};
-    for (auto* button : analysisTabButtons) {
-        button->setObjectName(QStringLiteral("analysisSideTab"));
-        button->setCheckable(true);
-        button->setFixedHeight(40);
-        analysisSideRailLayout->addWidget(button);
-    }
-    analysisSideRailLayout->addStretch(1);
-    const auto selectAnalysisPanel = [analysisSections, analysisTabButtons](int index) {
-        analysisSections->setCurrentIndex(index);
-        for (int i = 0; i < analysisTabButtons.size(); ++i)
-            analysisTabButtons[i]->setChecked(i == index);
-    };
-    connect(enginesTabButton, &QPushButton::clicked, this, [selectAnalysisPanel] { selectAnalysisPanel(0); });
-    connect(reportTabButton, &QPushButton::clicked, this, [selectAnalysisPanel] { selectAnalysisPanel(1); });
-    connect(logsTabButton, &QPushButton::clicked, this, [selectAnalysisPanel] { selectAnalysisPanel(2); });
-    selectAnalysisPanel(1);
-
-    analysisPanelLayout->addWidget(analysisSections, 1);
-    analysisPanelLayout->addWidget(analysisSideRail);
-    analysisPageLayout->addWidget(analysisPanel, 3);
-    analysisPageLayout->addWidget(historyCard, 2);
-    workspaceTabs->addTab(analysisPage, QStringLiteral("Analysis"));
+    auto* enginesPage = new QWidget(workspaceTabs);
+    auto* enginesPageLayout = new QVBoxLayout(enginesPage);
+    enginesPageLayout->setContentsMargins(8, 8, 8, 8);
+    enginesPageLayout->setSpacing(10);
+    enginesPageLayout->addWidget(engineCard);
+    enginesPageLayout->addWidget(outputCard, 1);
+    workspaceTabs->addTab(enginesPage, QStringLiteral("Engines"));
 
     auto* databasePage = new QWidget(workspaceTabs);
     auto* databaseLayout = new QVBoxLayout(databasePage);
