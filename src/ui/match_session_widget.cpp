@@ -238,16 +238,21 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     auto* matchGameActions = new QHBoxLayout;
     openAnalysisButton_ = new QPushButton(QStringLiteral("Open in Analysis"), moves);
     exportPgnButton_ = new QPushButton(QStringLiteral("Export PGN"), moves);
+    saveLibraryButton_ = new QPushButton(QStringLiteral("Save to Library"), moves);
     openAnalysisButton_->setEnabled(false);
     exportPgnButton_->setEnabled(false);
+    saveLibraryButton_->setEnabled(false);
     matchGameActions->addWidget(openAnalysisButton_, 1);
     matchGameActions->addWidget(exportPgnButton_, 1);
+    matchGameActions->addWidget(saveLibraryButton_, 1);
     movesLayout->addLayout(matchGameActions);
     sideLayout->addWidget(moves,1);
     connect(openAnalysisButton_, &QPushButton::clicked,
             this, &MatchSessionWidget::openFinishedGameInAnalysis);
     connect(exportPgnButton_, &QPushButton::clicked,
             this, &MatchSessionWidget::exportFinishedGame);
+    connect(saveLibraryButton_, &QPushButton::clicked,
+            this, &MatchSessionWidget::saveFinishedGameToLibrary);
 
     statusLabel_=new QLabel(QStringLiteral("Choose an engine for each side, then start a match."),this);
     statusLabel_->setWordWrap(false); statusLabel_->setFixedHeight(32);
@@ -508,6 +513,7 @@ void MatchSessionWidget::startMatch()
     finishedPgn_.clear();
     openAnalysisButton_->setEnabled(false);
     exportPgnButton_->setEnabled(false);
+    saveLibraryButton_->setEnabled(false);
     whiteEngineName_ = whiteProfileCopy.name;
     blackEngineName_ = blackProfileCopy.name;
 
@@ -738,6 +744,7 @@ void MatchSessionWidget::handleMatchFinished(const match::MatchResult& result)
         finishedPgn_ = QString::fromStdString(games::PgnCodec::write(record));
         openAnalysisButton_->setEnabled(true);
         exportPgnButton_->setEnabled(true);
+        saveLibraryButton_->setEnabled(true);
     } else {
         statusLabel_->setText(QStringLiteral("The match ended, but its game record could not be reconstructed."));
     }
@@ -772,6 +779,12 @@ void MatchSessionWidget::exportFinishedGame()
         return;
     }
     statusLabel_->setText(QStringLiteral("Match PGN exported."));
+}
+
+void MatchSessionWidget::saveFinishedGameToLibrary()
+{
+    if (!finishedPgn_.isEmpty())
+        emit saveGameRequested(finishedPgn_);
 }
 
 void MatchSessionWidget::handleError(const QString& message)
