@@ -28,6 +28,7 @@ public:
 
 signals:
     void openGameRequested(const QString& pgnText);
+    void saveGameRequested(const QString& pgnText);
 
 private slots:
     void refreshEngineChoices();
@@ -50,6 +51,7 @@ private:
     void updateClockPreview();
     void openFinishedGameInAnalysis();
     void exportFinishedGame();
+    void saveFinishedGameToLibrary();
     [[nodiscard]] static QString formatClock(
         const std::optional<std::int64_t>& milliseconds);
 
@@ -80,6 +82,7 @@ private:
     QTableWidget* moveTable_ = nullptr;
     QPushButton* openAnalysisButton_ = nullptr;
     QPushButton* exportPgnButton_ = nullptr;
+    QPushButton* saveLibraryButton_ = nullptr;
     QString finishedPgn_;
     QString whiteEngineName_;
     QString blackEngineName_;
