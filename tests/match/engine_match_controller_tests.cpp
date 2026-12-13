@@ -43,6 +43,12 @@ int runFakeEngine(const QString& mode)
                 std::cout << "bestmove "
                           << (testOptionApplied && chess960Disabled ? "e2e4" : "e2e5")
                           << "\n" << std::flush;
+            } else if (mode == QStringLiteral("depth-check")) {
+                std::cout << "bestmove " << (line == "go depth 14" ? "e2e4" : "e2e5")
+                          << "\n" << std::flush;
+            } else if (mode == QStringLiteral("nodes-check")) {
+                std::cout << "bestmove " << (line == "go nodes 123456" ? "e2e4" : "e2e5")
+                          << "\n" << std::flush;
             } else if (mode == QStringLiteral("illegal")) {
                 std::cout << "bestmove e2e5\n" << std::flush;
             } else if (mode == QStringLiteral("wait")) {
@@ -198,6 +204,39 @@ void testConfiguredOptionsAreApplied()
     controller.stop();
 }
 
+void testDepthAndNodeLimitedSearches()
+{
+    using namespace chesslab::match;
+    const auto verifyFirstMove = [](MatchConfig config, const QString& label) {
+        EngineMatchController controller;
+        QEventLoop loop;
+        QTimer timeout;
+        timeout.setSingleShot(true);
+        bool expectedMove = false;
+        QObject::connect(&controller, &EngineMatchController::movePlayed,
+                         &loop, [&](Side, const QString& move) {
+                             expectedMove = move == QStringLiteral("e2e4");
+                             loop.quit();
+                         });
+        QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
+        require(controller.start(config), "search-limited match starts");
+        timeout.start(5000);
+        if (!expectedMove) loop.exec();
+        require(expectedMove, label.toStdString().c_str());
+        controller.stop();
+    };
+
+    auto depthConfig = configFor(QStringLiteral("depth-check"), QStringLiteral("wait"));
+    depthConfig.timeControl = TimeControl::unlimited();
+    depthConfig.depthLimit = 14;
+    verifyFirstMove(depthConfig, QStringLiteral("depth limit is sent to the engine"));
+
+    auto nodeConfig = configFor(QStringLiteral("nodes-check"), QStringLiteral("wait"));
+    nodeConfig.timeControl = TimeControl::unlimited();
+    nodeConfig.nodeLimit = 123456;
+    verifyFirstMove(nodeConfig, QStringLiteral("node limit is sent to the engine"));
+}
+
 void testInvalidConfigRejected()
 {
     using namespace chesslab::match;
@@ -224,6 +263,7 @@ int main(int argc, char* argv[])
     testIllegalMoveForfeits();
     testEngineCrashForfeits();
     testConfiguredOptionsAreApplied();
+    testDepthAndNodeLimitedSearches();
     testInvalidConfigRejected();
     std::cout << "All ChessLab engine match controller tests passed.\n";
     return EXIT_SUCCESS;
