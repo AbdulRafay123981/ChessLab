@@ -277,6 +277,17 @@ QString workspaceStyleSheet()
         QCheckBox::indicator:hover { border-color:#C9A25E; }
         QCheckBox::indicator:checked { background:#C9A25E; border:1px solid #C9A25E; }
         QCheckBox::indicator:disabled { background:#25282D; border-color:#3A3F47; }
+
+        QGroupBox#settingsSection {
+            background:#1E2024; border:1px solid #2E3238; border-radius:8px;
+            margin-top:0; padding:24px 14px 14px;
+        }
+        QGroupBox#settingsSection::title {
+            subcontrol-origin:padding; subcontrol-position:top left;
+            left:14px; top:7px; color:#E8E6E1; font-size:10pt; font-weight:650;
+        }
+        QLabel#settingsFieldLabel { color:#E8E6E1; font-size:9pt; font-weight:600; }
+        QLabel#settingsPageNote { color:#A6A29A; font-size:9pt; }
         QScrollBar:vertical { background: transparent; width: 8px; margin: 2px 0; }
         QScrollBar::handle:vertical {
             background: #3A3F47; border-radius: 4px; min-height: 24px;
