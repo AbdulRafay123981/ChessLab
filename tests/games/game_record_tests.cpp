@@ -108,6 +108,8 @@ void testRejectsInvalidMovesAndForeignNodes()
             "illegal move from parent position is rejected");
     require(record.addMove("e2e4", "e4", e4.fen, root, false) == nullptr,
             "duplicate child move is rejected");
+    require(record.addMove("e2e4", "d4", e4.fen, root, false) == nullptr,
+            "SAN that disagrees with the UCI move is rejected");
     require(record.addMove("e7e5", "e5", "not a FEN", e4Node) == nullptr,
             "inconsistent resulting position is rejected");
 
