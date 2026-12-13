@@ -61,7 +61,7 @@ EngineProcess::EngineProcess(QObject* parent)
 
         emit engineErrorOccurred(
             QStringLiteral("Timed out waiting for the engine's UCI handshake."));
-        process_->terminate();
+        shutdown(0, 250);
     });
 
     connect(process_, &QProcess::started, this, [this] {
@@ -118,6 +118,9 @@ void EngineProcess::start(const QString& program, const QStringList& arguments)
 
     outputBuffer_.clear();
     handshakeTimer_->stop();
+    shutdownTimer_->stop();
+    killTimer_->stop();
+    shuttingDown_ = false;
     uciReady_ = false;
     process_->setProgram(program);
     process_->setArguments(arguments);
@@ -224,8 +227,8 @@ void EngineProcess::shutdown(int gracefulTimeoutMs, int terminateTimeoutMs)
     if (process_->state() == QProcess::NotRunning) {
         if (shuttingDown_) {
             shuttingDown_ = false;
-            emit shutdownCompleted();
         }
+        emit shutdownCompleted();
         return;
     }
 
