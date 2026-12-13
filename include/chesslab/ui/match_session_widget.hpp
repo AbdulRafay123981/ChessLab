@@ -40,6 +40,7 @@ private slots:
 
 private:
     void renderBoard(const std::string& fen);
+    void refreshPlayerStrips();
     void setMatchControlsEnabled(bool enabled);
     void handleStateChanged(match::MatchState state);
     void handleMatchFinished(const match::MatchResult& result);
