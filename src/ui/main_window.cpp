@@ -7,6 +7,8 @@
 
 #include <QAction>
 #include <QCloseEvent>
+#include <QComboBox>
+#include <QGroupBox>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -95,20 +97,6 @@ MainWindow::MainWindow(QWidget* parent)
             });
     pages_->addWidget(new EngineLibraryWidget(&registry_, pages_));
 
-    const auto makePlaceholder = [this](const QString& headingText, const QString& detail) {
-        auto* page = new QWidget(pages_);
-        auto* layout = new QVBoxLayout(page);
-        layout->setContentsMargins(32, 28, 32, 28);
-        auto* heading = new QLabel(headingText, page);
-        heading->setStyleSheet(QStringLiteral("font-size:22pt;font-weight:700;color:#E8E6E1;"));
-        auto* description = new QLabel(detail, page);
-        description->setWordWrap(true);
-        description->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:10pt;"));
-        layout->addWidget(heading);
-        layout->addWidget(description);
-        layout->addStretch(1);
-        return page;
-    };
     databases_ = new DatabaseWidget(pages_);
     pages_->addWidget(databases_);
     connect(databases_, &DatabaseWidget::openGameRequested, this,
@@ -124,8 +112,60 @@ MainWindow::MainWindow(QWidget* parent)
                     QMessageBox::warning(this, QStringLiteral("Saved Games"),
                         QStringLiteral("The completed match could not be saved to the library."));
             });
-    pages_->addWidget(makePlaceholder(QStringLiteral("Settings"),
-        QStringLiteral("Application-wide preferences will live here, including board appearance and default engine behaviour.")));
+    auto* settingsPage = new QWidget(pages_);
+    auto* settingsLayout = new QVBoxLayout(settingsPage);
+    settingsLayout->setContentsMargins(32, 28, 32, 28);
+    settingsLayout->setSpacing(14);
+
+    auto* settingsHeading = new QLabel(QStringLiteral("Settings"), settingsPage);
+    settingsHeading->setObjectName(QStringLiteral("libraryPageTitle"));
+    auto* settingsDescription = new QLabel(
+        QStringLiteral("Choose how ChessLab should open when you launch it."), settingsPage);
+    settingsDescription->setObjectName(QStringLiteral("libraryPageDescription"));
+    settingsDescription->setWordWrap(true);
+    settingsLayout->addWidget(settingsHeading);
+    settingsLayout->addWidget(settingsDescription);
+
+    auto* startupGroup = new QGroupBox(QStringLiteral("Startup"), settingsPage);
+    startupGroup->setObjectName(QStringLiteral("settingsSection"));
+    auto* startupLayout = new QVBoxLayout(startupGroup);
+    startupLayout->setContentsMargins(14, 18, 14, 14);
+    startupLayout->setSpacing(8);
+    auto* startupLabel = new QLabel(QStringLiteral("Open workspace"), startupGroup);
+    startupLabel->setObjectName(QStringLiteral("settingsFieldLabel"));
+    auto* startupWorkspace = new QComboBox(startupGroup);
+    startupWorkspace->addItem(QStringLiteral("Restore last workspace"), -1);
+    startupWorkspace->addItem(QStringLiteral("Analysis"), 0);
+    startupWorkspace->addItem(QStringLiteral("Engine Match"), 1);
+    startupWorkspace->addItem(QStringLiteral("Engines"), 2);
+    startupWorkspace->addItem(QStringLiteral("Saved Games"), 3);
+    startupWorkspace->addItem(QStringLiteral("Settings"), 4);
+    startupWorkspace->setFixedHeight(36);
+    QSettings startupSettings;
+    const int savedStartupPage = startupSettings.value(
+        QStringLiteral("window/startupPage"), -1).toInt();
+    const int startupIndex = startupWorkspace->findData(savedStartupPage);
+    startupWorkspace->setCurrentIndex(startupIndex >= 0 ? startupIndex : 0);
+    auto* startupHint = new QLabel(
+        QStringLiteral("Restore last workspace keeps your previous session's page. "
+                       "A fixed choice always opens that workspace instead."),
+        startupGroup);
+    startupHint->setObjectName(QStringLiteral("settingsPageNote"));
+    startupHint->setWordWrap(true);
+    startupLayout->addWidget(startupLabel);
+    startupLayout->addWidget(startupWorkspace);
+    startupLayout->addWidget(startupHint);
+    settingsLayout->addWidget(startupGroup);
+    settingsLayout->addStretch(1);
+    pages_->addWidget(settingsPage);
+
+    connect(startupWorkspace, qOverload<int>(&QComboBox::currentIndexChanged),
+            this, [this, startupWorkspace](int) {
+                QSettings settings;
+                settings.setValue(QStringLiteral("window/startupPage"),
+                                  startupWorkspace->currentData().toInt());
+                statusBar()->showMessage(QStringLiteral("Startup preference saved."), 3000);
+            });
 
     root->addWidget(navigation);
     root->addWidget(pages_, 1);
@@ -190,6 +230,10 @@ void MainWindow::restoreWindowState()
     currentPage_ = settings.value(QStringLiteral("window/currentPage"), 0).toInt();
     if (currentPage_ < 0 || currentPage_ >= 5)
         currentPage_ = 0;
+
+    const int startupPage = settings.value(QStringLiteral("window/startupPage"), -1).toInt();
+    if (startupPage >= 0 && startupPage < 5)
+        currentPage_ = startupPage;
 }
 
 void MainWindow::closeEvent(QCloseEvent* event)
