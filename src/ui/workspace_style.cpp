@@ -312,27 +312,6 @@ QString workspaceStyleSheet()
         QTabWidget#analysisWorkspaceTabs QTabBar::tab:hover:!selected {
             background:#25282D; color:#E8E6E1;
         }
-        QTabWidget#analysisSectionTabs::pane {
-            background:transparent; border:0;
-        }
-        QTabWidget#analysisSectionTabs QTabBar::tab {
-            background:#17181B; color:#A6A29A; padding:12px 9px;
-            border:1px solid #2E3238; border-radius:5px;
-            min-height:54px; min-width:58px; margin:3px 0;
-        }
-        QWidget#analysisSideRail {
-            background:#17181B; border-left:1px solid #2E3238;
-        }
-        QPushButton#analysisSideTab {
-            background:transparent; color:#A6A29A; border:0;
-            border-radius:5px; padding:8px 5px; font-weight:500;
-            text-align:center;
-        }
-        QPushButton#analysisSideTab:hover { background:#25282D; color:#E8E6E1; }
-        QPushButton#analysisSideTab:checked {
-            background:#30291f; color:#F0E5CF;
-            border:1px solid #6A5433; border-left:3px solid #C9A25E;
-        }
         QFrame#analysisMoveNavigation {
             background:#1E2024; border:1px solid #2E3238; border-radius:7px;
         }
