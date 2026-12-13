@@ -185,6 +185,7 @@ if(BUILD_TESTING)
     endif()
 
     add_executable(chesslab_engine_registry_tests
+        include/chesslab/engines/engine_registry.hpp
         tests/engines/engine_registry_tests.cpp
         src/engines/engine_registry.cpp
     )
