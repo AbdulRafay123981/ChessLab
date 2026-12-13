@@ -120,7 +120,7 @@ MainWindow::MainWindow(QWidget* parent)
                     navigate(0);
             });
     connect(matchWorkspace, &MatchSessionWidget::saveGameRequested, this,
-            [this](const QString& pgnText) {
+            [this, matchWorkspace](const QString& pgnText) {
                 if (databases_->savePgnText(pgnText))
                     matchWorkspace->showStatusMessage(QStringLiteral("Match saved to the Saved Games library."));
                 else
