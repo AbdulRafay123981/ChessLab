@@ -914,6 +914,7 @@ void AnalysisSessionWidget::handleBoardMoveRequested(int fromFile, int fromRank,
     }
     historyNodes_.push_back(addedNode);
     gameRecord_->setCurrent(addedNode);
+    gameRecord_->setResult("*");
     position_ = std::move(nextPosition);
     moveHistory_.push_back(chosen);
     sanHistory_.push_back(san);
