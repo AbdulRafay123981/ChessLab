@@ -69,8 +69,11 @@ GameNode* GameRecord::addMove(std::string uciMove, std::string sanMove,
 
     chess::Position parentPosition;
     if (!parentPosition.loadFen(parent->fen, variant_)
-        || !parentPosition.isLegalUci(uciMove)
-        || parentPosition.sanUci(uciMove).empty()
+        || !parentPosition.isLegalUci(uciMove)) {
+        return nullptr;
+    }
+    const auto canonicalSan = parentPosition.sanUci(uciMove);
+    if (canonicalSan.empty() || canonicalSan != sanMove
         || !parentPosition.playUci(uciMove)
         || parentPosition.fen() != resultingFen) {
         return nullptr;
