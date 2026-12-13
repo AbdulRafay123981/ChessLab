@@ -8,6 +8,8 @@ class QStackedWidget;
 class QPushButton;
 
 namespace chesslab::ui {
+class AnalysisSessionWidget;
+class DatabaseWidget;
 class MainWindow final : public QMainWindow {
     Q_OBJECT
 public:
@@ -23,6 +25,8 @@ private:
     void restoreWindowState();
 
     engines::EngineRegistry registry_;
+    AnalysisSessionWidget* analysis_ = nullptr;
+    DatabaseWidget* databases_ = nullptr;
     QStackedWidget* pages_ = nullptr;
     QPushButton* navButtons_[5]{};
     int currentPage_ = 0;

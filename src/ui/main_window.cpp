@@ -2,6 +2,7 @@
 #include "chesslab/ui/analysis_session_widget.hpp"
 #include "chesslab/ui/engine_library_widget.hpp"
 #include "chesslab/ui/match_session_widget.hpp"
+#include "chesslab/ui/database_widget.hpp"
 
 #include <QAction>
 #include <QCloseEvent>
@@ -61,7 +62,7 @@ MainWindow::MainWindow(QWidget* parent)
 
     const QStringList labels = {
         QStringLiteral("Analysis"), QStringLiteral("Engine Match"),
-        QStringLiteral("Engines"), QStringLiteral("Databases"),
+        QStringLiteral("Engines"), QStringLiteral("Saved Games"),
         QStringLiteral("Settings")
     };
     const QList<QStyle::StandardPixmap> icons = {
@@ -92,7 +93,8 @@ MainWindow::MainWindow(QWidget* parent)
     nav->addWidget(footer);
 
     pages_ = new QStackedWidget(central);
-    pages_->addWidget(new AnalysisSessionWidget(&registry_, pages_));
+    analysis_ = new AnalysisSessionWidget(&registry_, pages_);
+    pages_->addWidget(analysis_);
     pages_->addWidget(new MatchSessionWidget(&registry_, pages_));
     pages_->addWidget(new EngineLibraryWidget(&registry_, pages_));
 
@@ -110,8 +112,13 @@ MainWindow::MainWindow(QWidget* parent)
         layout->addStretch(1);
         return page;
     };
-    pages_->addWidget(makePlaceholder(QStringLiteral("Databases"),
-        QStringLiteral("PGN database management will live here. Import, browse, search and organize chess games.")));
+    databases_ = new DatabaseWidget(pages_);
+    pages_->addWidget(databases_);
+    connect(databases_, &DatabaseWidget::openGameRequested, this,
+            [this](const QString& path) {
+                if (analysis_->loadPgnFile(path))
+                    navigate(0);
+            });
     pages_->addWidget(makePlaceholder(QStringLiteral("Settings"),
         QStringLiteral("Application-wide preferences will live here, including board appearance and default engine behaviour.")));
 

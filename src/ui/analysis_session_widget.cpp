@@ -392,14 +392,20 @@ void AnalysisSessionWidget::importPgn()
     const QString path = QFileDialog::getOpenFileName(
         this, QStringLiteral("Import PGN"), QString(),
         QStringLiteral("PGN files (*.pgn);;All files (*)"));
+    if (!path.isEmpty())
+        loadPgnFile(path);
+}
+
+bool AnalysisSessionWidget::loadPgnFile(const QString& path)
+{
     if (path.isEmpty())
-        return;
+        return false;
 
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         QMessageBox::warning(this, QStringLiteral("Import PGN"),
                              QStringLiteral("Could not open the selected file."));
-        return;
+        return false;
     }
     const QByteArray bytes = file.readAll();
     auto parsed = games::PgnCodec::parse(
@@ -409,7 +415,7 @@ void AnalysisSessionWidget::importPgn()
             QStringLiteral("%1\nAt character %2.")
                 .arg(QString::fromStdString(parsed.error))
                 .arg(parsed.errorOffset));
-        return;
+        return false;
     }
 
     gameRecord_ = std::move(parsed.record);
@@ -426,7 +432,7 @@ void AnalysisSessionWidget::importPgn()
     if (!start.loadFen(gameRecord_->root().fen, gameRecord_->variant())) {
         QMessageBox::warning(this, QStringLiteral("Invalid PGN"),
                              QStringLiteral("The imported starting position is invalid."));
-        return;
+        return false;
     }
     positionHistory_.clear();
     moveHistory_.clear();
@@ -440,7 +446,7 @@ void AnalysisSessionWidget::importPgn()
         if (!cursor.playUci(node->uciMove)) {
             QMessageBox::warning(this, QStringLiteral("Invalid PGN"),
                 QStringLiteral("A stored mainline move could not be replayed."));
-            return;
+            return false;
         }
         moveHistory_.push_back(node->uciMove);
         sanHistory_.push_back(node->sanMove);
@@ -475,6 +481,7 @@ void AnalysisSessionWidget::importPgn()
     statusLabel_->setText(QStringLiteral("PGN imported. Variations and annotations are retained in the game record."));
     if (engine_ && engine_->isRunning())
         requestSearch();
+    return true;
 }
 
 void AnalysisSessionWidget::exportPgn()
