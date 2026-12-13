@@ -82,7 +82,6 @@ target_link_libraries(chesslab_match_controller
         Qt6::Core
         chesslab_chess
         chesslab_match
-        chesslab_games
         chesslab_uci
 )
 
