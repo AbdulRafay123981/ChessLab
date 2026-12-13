@@ -240,9 +240,11 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     moveList_->setMaximumHeight(150);
     moveList_->setStyleSheet(QStringLiteral("QListWidget{background:#141b24;border:1px solid #2a3340;border-radius:5px;padding:3px;} QListWidget::item{padding:4px;color:#c9d1d9;} QListWidget::item:selected{background:#34465b;color:#ffffff;}"));
     historyLayout->addWidget(moveList_);
+    historyLayout->addSpacing(3);
     auto* continuationLabel = new QLabel(QStringLiteral("CONTINUATIONS"), historyCard);
     continuationLabel->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:8pt;font-weight:600;"));
     historyLayout->addWidget(continuationLabel);
+    historyLayout->addSpacing(2);
     continuationBox_ = new QComboBox(historyCard);
     continuationBox_->setFixedHeight(34);
     continuationBox_->setToolTip(QStringLiteral("Choose the main move or an alternative continuation from the current position."));
@@ -318,7 +320,9 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     auto* pvHeading=new QLabel(QStringLiteral("PRINCIPAL VARIATION"),pvPanel);
     pvHeading->setStyleSheet(QStringLiteral("color:#7d8590;font-size:8pt;font-weight:400;"));
     pvLayout->addWidget(pvHeading);
+    pvPanel->setMinimumHeight(190);
     linesTable_=new QTableWidget(0,4,pvPanel);
+    linesTable_->setMinimumHeight(132);
     linesTable_->setHorizontalHeaderLabels({QStringLiteral("#"),QStringLiteral("Eval"),QStringLiteral("Depth"),QStringLiteral("Principal variation")});
     linesTable_->verticalHeader()->hide();
     linesTable_->horizontalHeader()->setSectionResizeMode(0,QHeaderView::ResizeToContents);

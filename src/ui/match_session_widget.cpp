@@ -130,7 +130,7 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     auto* setupLayout=new QVBoxLayout(setup);
     setupLayout->setContentsMargins(10,13,10,9); setupLayout->setSpacing(7);
     auto addEngineRow=[this,setupLayout,setup](const QString& side,QComboBox*& box) {
-        auto* label=new QLabel(side,setup); label->setFixedWidth(48);
+        auto* label=new QLabel(side,setup); label->setFixedWidth(68);
         label->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:400;"));
         box=new QComboBox(setup); box->setFixedHeight(34);
         auto* row=new QHBoxLayout; row->setSpacing(6);
@@ -148,7 +148,7 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
 
     auto* timeRow=new QHBoxLayout;
     timeRow->setSpacing(6);
-    auto* timeLabel=new QLabel(QStringLiteral("TIME"),setup); timeLabel->setFixedWidth(48);
+    auto* timeLabel=new QLabel(QStringLiteral("TIME"),setup); timeLabel->setFixedWidth(68);
     timeLabel->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:400;"));
     timeControlBox_=new QComboBox(setup);
     timeControlBox_->addItems({QStringLiteral("Bullet  ·  1+0"),QStringLiteral("Bullet  ·  2+1"),
@@ -163,7 +163,7 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     auto* variantRow = new QHBoxLayout;
     variantRow->setSpacing(6);
     auto* variantLabel = new QLabel(QStringLiteral("VARIANT"), setup);
-    variantLabel->setFixedWidth(48);
+    variantLabel->setFixedWidth(68);
     variantLabel->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:400;"));
     variantBox_ = new QComboBox(setup);
     variantBox_->addItem(QStringLiteral("Standard Chess"),
@@ -173,10 +173,6 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     variantBox_->setFixedHeight(34);
     variantRow->addWidget(variantLabel);
     variantRow->addWidget(variantBox_, 1);
-    auto* variantSpacer = new QWidget(setup);
-    variantSpacer->setFixedWidth(72);
-    variantSpacer->setStyleSheet(QStringLiteral("background:transparent;border:0;"));
-    variantRow->addWidget(variantSpacer);
     setupLayout->addLayout(variantRow);
 
     auto* chess960Row = new QHBoxLayout;
@@ -192,10 +188,6 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     chess960IndexLabel_->setEnabled(false);
     chess960Row->addWidget(chess960IndexLabel_);
     chess960Row->addWidget(chess960IndexBox_, 1);
-    auto* indexSpacer = new QWidget(setup);
-    indexSpacer->setFixedWidth(72);
-    indexSpacer->setStyleSheet(QStringLiteral("background:transparent;border:0;"));
-    chess960Row->addWidget(indexSpacer);
     setupLayout->addLayout(chess960Row);
 
     auto* actions=new QHBoxLayout;
