@@ -1,12 +1,23 @@
 #include "chesslab/ui/engine_library_widget.hpp"
 
+#include <algorithm>
+#include <climits>
+#include <cstdint>
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
+#include <QLineEdit>
 #include <QMessageBox>
+#include <QSpinBox>
 #include <QPushButton>
 #include <QVBoxLayout>
 
@@ -21,21 +32,27 @@ EngineLibraryWidget::EngineLibraryWidget(engines::EngineRegistry* registry, QWid
     auto* heading = new QLabel(QStringLiteral("Engines"), this);
     heading->setStyleSheet(QStringLiteral("font-size:22pt;font-weight:700;color:#e6eaf0;"));
     auto* description = new QLabel(
-        QStringLiteral("Import UCI-compatible engines once. Your engine library is saved between sessions and shared by Analysis and Engine Match."), this);
+        QStringLiteral("Import UCI-compatible engines once. ChessLab will identify each engine and discover its available configuration options. Your library is shared by Analysis and Engine Match."), this);
     description->setWordWrap(true);
     description->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:10pt;"));
     list_ = new QListWidget(this);
     list_->setStyleSheet(QStringLiteral("QListWidget{background:#141b24;border:1px solid #303946;border-radius:8px;padding:8px;} QListWidget::item{padding:12px;color:#e6eaf0;border-bottom:1px solid #303946;}"));
+    statusLabel_ = new QLabel(QStringLiteral(""), this);
+    statusLabel_->setWordWrap(true);
+    statusLabel_->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:9pt;"));
     auto* actions = new QHBoxLayout;
     auto* add = new QPushButton(QStringLiteral("＋ Import engine"), this);
+    auto* configure = new QPushButton(QStringLiteral("Configure"), this);
     auto* remove = new QPushButton(QStringLiteral("Remove"), this);
-    add->setFixedHeight(38); remove->setFixedHeight(38);
-    actions->addWidget(add); actions->addWidget(remove); actions->addStretch(1);
+    add->setFixedHeight(38); configure->setFixedHeight(38); remove->setFixedHeight(38);
+    actions->addWidget(add); actions->addWidget(configure); actions->addWidget(remove); actions->addStretch(1);
     root->addWidget(heading);
     root->addWidget(description);
     root->addWidget(list_, 1);
+    root->addWidget(statusLabel_);
     root->addLayout(actions);
     connect(add, &QPushButton::clicked, this, &EngineLibraryWidget::importEngine);
+    connect(configure, &QPushButton::clicked, this, &EngineLibraryWidget::configureSelected);
     connect(remove, &QPushButton::clicked, this, &EngineLibraryWidget::removeSelected);
     connect(registry_, &engines::EngineRegistry::profilesChanged, this, &EngineLibraryWidget::refresh);
     refresh();
@@ -45,8 +62,14 @@ void EngineLibraryWidget::refresh()
 {
     list_->clear();
     for (const auto& profile : registry_->profiles()) {
+        const QString author = profile.author.isEmpty()
+            ? QStringLiteral("Author unknown") : profile.author;
         auto* item = new QListWidgetItem(
-            QStringLiteral("%1\n%2").arg(profile.name, QDir::toNativeSeparators(profile.program)), list_);
+            QStringLiteral("%1  ·  %2 options\n%3\n%4")
+                .arg(profile.name)
+                .arg(profile.discoveredOptions.size())
+                .arg(author)
+                .arg(QDir::toNativeSeparators(profile.program)), list_);
         item->setData(Qt::UserRole, profile.id);
         item->setToolTip(profile.program);
     }
@@ -56,14 +79,200 @@ void EngineLibraryWidget::refresh()
 
 void EngineLibraryWidget::importEngine()
 {
+    if (probingEngine_) {
+        QMessageBox::information(this, QStringLiteral("Engine discovery"),
+            QStringLiteral("ChessLab is already identifying an engine. Please wait for it to finish."));
+        return;
+    }
+
     const auto path = QFileDialog::getOpenFileName(this, QStringLiteral("Import UCI engine"));
     if (path.isEmpty()) return;
-    const auto name = QFileInfo(path).completeBaseName();
-    engines::EngineProfile profile;
-    profile.name = name;
-    profile.program = path;
-    if (!registry_->add(profile))
-        QMessageBox::warning(this, QStringLiteral("Import failed"), QStringLiteral("The engine needs a name and executable path."));
+    if (!QFileInfo(path).isFile()) {
+        QMessageBox::warning(this, QStringLiteral("Import failed"),
+            QStringLiteral("The selected executable could not be found."));
+        return;
+    }
+
+    pendingProfile_ = {};
+    pendingProfile_.name = QFileInfo(path).completeBaseName();
+    pendingProfile_.program = path;
+    probeHandshakeComplete_ = false;
+    probeFailed_ = false;
+    probeError_.clear();
+
+    probingEngine_ = new uci::EngineProcess(this);
+    auto* engine = probingEngine_;
+    connect(engine, &uci::EngineProcess::engineNameReceived, this,
+            [this](const QString& name) {
+                if (!name.trimmed().isEmpty()) pendingProfile_.name = name.trimmed();
+            });
+    connect(engine, &uci::EngineProcess::authorReceived, this,
+            [this](const QString& author) {
+                if (!author.trimmed().isEmpty()) pendingProfile_.author = author.trimmed();
+            });
+    connect(engine, &uci::EngineProcess::optionDiscovered, this,
+            [this](const uci::EngineOption& option) {
+                pendingProfile_.discoveredOptions.push_back(option);
+            });
+    connect(engine, &uci::EngineProcess::uciHandshakeCompleted, this,
+            [this, engine] {
+                probeHandshakeComplete_ = true;
+                statusLabel_->setText(QStringLiteral("Identified %1; saving %2 discovered UCI options…")
+                    .arg(pendingProfile_.name).arg(pendingProfile_.discoveredOptions.size()));
+                engine->shutdown(100, 500);
+            });
+    connect(engine, &uci::EngineProcess::engineErrorOccurred, this,
+            [this, engine](const QString& message) {
+                if (probeFailed_) return;
+                probeFailed_ = true;
+                probeError_ = message;
+                if (!engine->isRunning()) {
+                    finishProbe();
+                }
+            });
+    connect(engine, &uci::EngineProcess::processFinished, this,
+            [this](int, QProcess::ExitStatus) {
+                if (!probeHandshakeComplete_ && !probeFailed_) {
+                    probeFailed_ = true;
+                    probeError_ = QStringLiteral("The executable exited before completing its UCI handshake.");
+                    finishProbe();
+                }
+            });
+    connect(engine, &uci::EngineProcess::shutdownCompleted, this,
+            [this] { finishProbe(); });
+
+    statusLabel_->setText(QStringLiteral("Starting %1 and discovering UCI capabilities…")
+        .arg(pendingProfile_.name));
+    engine->start(path);
+}
+
+void EngineLibraryWidget::finishProbe()
+{
+    if (!probingEngine_) return;
+    auto* engine = probingEngine_;
+    probingEngine_ = nullptr;
+    engine->deleteLater();
+
+    if (probeFailed_ || !probeHandshakeComplete_) {
+        statusLabel_->setText(QStringLiteral("Engine discovery failed."));
+        QMessageBox::warning(this, QStringLiteral("Engine import failed"),
+            probeError_.isEmpty()
+                ? QStringLiteral("The selected executable did not complete a UCI handshake.")
+                : probeError_);
+        return;
+    }
+
+    if (!registry_->add(pendingProfile_)) {
+        statusLabel_->setText(QStringLiteral("Engine could not be saved."));
+        QMessageBox::warning(this, QStringLiteral("Import failed"),
+            QStringLiteral("The engine profile could not be saved."));
+        return;
+    }
+
+    statusLabel_->setText(QStringLiteral("%1 imported successfully · %2 UCI options discovered.")
+        .arg(pendingProfile_.name).arg(pendingProfile_.discoveredOptions.size()));
+}
+
+void EngineLibraryWidget::configureSelected()
+{
+    const auto* item = list_->currentItem();
+    if (!item || !item->data(Qt::UserRole).isValid()) return;
+    const auto* saved = registry_->find(item->data(Qt::UserRole).toString());
+    if (!saved) return;
+    auto profile = *saved;
+
+    QDialog dialog(this);
+    dialog.setWindowTitle(QStringLiteral("Configure %1").arg(profile.name));
+    dialog.setMinimumWidth(460);
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* form = new QFormLayout;
+    form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+
+    QMap<QString, QWidget*> editors;
+    for (const auto& option : profile.discoveredOptions) {
+        const QString name = QString::fromStdString(option.name);
+        const QString fallback = option.defaultValue
+            ? QString::fromStdString(*option.defaultValue) : QString();
+        const QString current = profile.configuredOptions.value(name, fallback);
+        QWidget* editor = nullptr;
+
+        switch (option.type) {
+        case uci::OptionType::Check: {
+            auto* check = new QCheckBox(&dialog);
+            check->setChecked(current.compare(QStringLiteral("true"), Qt::CaseInsensitive) == 0
+                              || current == QStringLiteral("1"));
+            editor = check;
+            break;
+        }
+        case uci::OptionType::Spin: {
+            auto* spin = new QSpinBox(&dialog);
+            const auto minimum = option.minimum.value_or(0);
+            const auto maximum = option.maximum.value_or(100);
+            spin->setRange(
+                static_cast<int>(std::clamp<std::int64_t>(minimum, INT_MIN, INT_MAX)),
+                static_cast<int>(std::clamp<std::int64_t>(maximum, INT_MIN, INT_MAX)));
+            bool valid = false;
+            const int value = current.toInt(&valid);
+            if (valid) spin->setValue(value);
+            editor = spin;
+            break;
+        }
+        case uci::OptionType::Combo: {
+            auto* combo = new QComboBox(&dialog);
+            for (const auto& choice : option.choices)
+                combo->addItem(QString::fromStdString(choice));
+            const int index = combo->findText(current);
+            if (index >= 0) combo->setCurrentIndex(index);
+            editor = combo;
+            break;
+        }
+        case uci::OptionType::String: {
+            auto* line = new QLineEdit(current, &dialog);
+            editor = line;
+            break;
+        }
+        case uci::OptionType::Button:
+        case uci::OptionType::Unknown:
+            continue;
+        }
+        if (editor) {
+            form->addRow(name, editor);
+            editors.insert(name, editor);
+        }
+    }
+
+    if (editors.isEmpty()) {
+        auto* empty = new QLabel(
+            QStringLiteral("This engine did not advertise any editable UCI settings."), &dialog);
+        empty->setWordWrap(true);
+        layout->addWidget(empty);
+    } else {
+        layout->addLayout(form);
+    }
+
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel,
+                                          &dialog);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+
+    if (dialog.exec() != QDialog::Accepted) return;
+
+    for (auto it = editors.cbegin(); it != editors.cend(); ++it) {
+        QString value;
+        if (auto* check = qobject_cast<QCheckBox*>(it.value()))
+            value = check->isChecked() ? QStringLiteral("true") : QStringLiteral("false");
+        else if (auto* spin = qobject_cast<QSpinBox*>(it.value()))
+            value = QString::number(spin->value());
+        else if (auto* combo = qobject_cast<QComboBox*>(it.value()))
+            value = combo->currentText();
+        else if (auto* line = qobject_cast<QLineEdit*>(it.value()))
+            value = line->text();
+        profile.configuredOptions.insert(it.key(), value);
+    }
+
+    if (registry_->add(profile))
+        statusLabel_->setText(QStringLiteral("Saved configuration for %1.").arg(profile.name));
 }
 
 void EngineLibraryWidget::removeSelected()
