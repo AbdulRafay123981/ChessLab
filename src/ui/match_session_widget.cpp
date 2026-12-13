@@ -3,12 +3,15 @@
 #include "chesslab/ui/chess_board_widget.hpp"
 #include "chesslab/ui/workspace_layout.hpp"
 #include "chesslab/ui/workspace_style.hpp"
+#include "chesslab/games/game_record.hpp"
+#include "chesslab/games/pgn_codec.hpp"
 
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QFileDialog>
+#include <QFile>
 #include <QFileInfo>
 #include <QGridLayout>
 #include <QGroupBox>
@@ -232,7 +235,19 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     moveTable_->verticalHeader()->setDefaultSectionSize(28);
     moveTable_->setMinimumHeight(150);
     movesLayout->addWidget(moveTable_);
+    auto* matchGameActions = new QHBoxLayout;
+    openAnalysisButton_ = new QPushButton(QStringLiteral("Open in Analysis"), moves);
+    exportPgnButton_ = new QPushButton(QStringLiteral("Export PGN"), moves);
+    openAnalysisButton_->setEnabled(false);
+    exportPgnButton_->setEnabled(false);
+    matchGameActions->addWidget(openAnalysisButton_, 1);
+    matchGameActions->addWidget(exportPgnButton_, 1);
+    movesLayout->addLayout(matchGameActions);
     sideLayout->addWidget(moves,1);
+    connect(openAnalysisButton_, &QPushButton::clicked,
+            this, &MatchSessionWidget::openFinishedGameInAnalysis);
+    connect(exportPgnButton_, &QPushButton::clicked,
+            this, &MatchSessionWidget::exportFinishedGame);
 
     statusLabel_=new QLabel(QStringLiteral("Choose an engine for each side, then start a match."),this);
     statusLabel_->setWordWrap(false); statusLabel_->setFixedHeight(32);
@@ -490,6 +505,11 @@ void MatchSessionWidget::startMatch()
     }
     const auto whiteProfileCopy=*whiteProfile;
     const auto blackProfileCopy=*blackProfile;
+    finishedPgn_.clear();
+    openAnalysisButton_->setEnabled(false);
+    exportPgnButton_->setEnabled(false);
+    whiteEngineName_ = whiteProfileCopy.name;
+    blackEngineName_ = blackProfileCopy.name;
 
     if (controller_) {
         delete controller_;
@@ -514,10 +534,12 @@ void MatchSessionWidget::startMatch()
     if (timeControlBox_->currentIndex() == 8) config.depthLimit = depthLimit_;
     if (timeControlBox_->currentIndex() == 9) config.nodeLimit = nodeLimit_;
     config.variant = static_cast<chess::Variant>(variantBox_->currentData().toInt());
+    matchVariant_ = config.variant;
     if (config.variant == chess::Variant::Chess960) {
         config.startingFen = chess::Position::chess960StartingXfen(
             chess960IndexBox_->value());
     }
+    matchStartingFen_ = config.startingFen;
     whitePlayerNameLabel_->setText(QStringLiteral("WHITE  ·  %1").arg(whiteProfileCopy.name));
     blackPlayerNameLabel_->setText(QStringLiteral("BLACK  ·  %1").arg(blackProfileCopy.name));
     updatePlayerStrips(match::Side::White);
