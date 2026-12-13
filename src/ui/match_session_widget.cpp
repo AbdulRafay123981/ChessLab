@@ -682,10 +682,20 @@ void MatchSessionWidget::handleStateChanged(match::MatchState state)
 void MatchSessionWidget::handleMatchFinished(const match::MatchResult& result)
 {
     QString outcome;
+    QString pgnResult = QStringLiteral("*");
     switch (result.outcome) {
-    case chess::GameOutcome::WhiteWins: outcome = QStringLiteral("White wins"); break;
-    case chess::GameOutcome::BlackWins: outcome = QStringLiteral("Black wins"); break;
-    case chess::GameOutcome::Draw: outcome = QStringLiteral("Draw"); break;
+    case chess::GameOutcome::WhiteWins:
+        outcome = QStringLiteral("White wins");
+        pgnResult = QStringLiteral("1-0");
+        break;
+    case chess::GameOutcome::BlackWins:
+        outcome = QStringLiteral("Black wins");
+        pgnResult = QStringLiteral("0-1");
+        break;
+    case chess::GameOutcome::Draw:
+        outcome = QStringLiteral("Draw");
+        pgnResult = QStringLiteral("1/2-1/2");
+        break;
     case chess::GameOutcome::Ongoing: outcome = QStringLiteral("Match ended"); break;
     case chess::GameOutcome::NoResult: outcome = QStringLiteral("No result"); break;
     }
@@ -701,10 +711,67 @@ void MatchSessionWidget::handleMatchFinished(const match::MatchResult& result)
     case match::MatchEndReason::FivefoldRepetition: ending = QStringLiteral("Fivefold repetition"); break;
     case match::MatchEndReason::Timeout: ending = QStringLiteral("Time expired"); break;
     }
+
+    finishedPgn_.clear();
+    games::GameRecord record(matchVariant_, matchStartingFen_);
+    record.setTag("Event", "ChessLab Engine Match");
+    record.setTag("White", whiteEngineName_.toStdString());
+    record.setTag("Black", blackEngineName_.toStdString());
+    record.setTag("Result", pgnResult.toStdString());
+    record.setTag("Termination", ending.toStdString());
+
+    chess::Position replay;
+    const bool validStart = matchStartingFen_.empty()
+        ? true : replay.loadFen(matchStartingFen_, matchVariant_);
+    bool validRecord = validStart;
+    for (const auto& move : result.moves) {
+        if (!validRecord)
+            break;
+        const auto san = replay.sanUci(move);
+        if (san.empty() || !replay.playUci(move)
+            || !record.addMove(move, san, replay.fen())) {
+            validRecord = false;
+            break;
+        }
+    }
+    if (validRecord && record.setResult(pgnResult.toStdString())) {
+        finishedPgn_ = QString::fromStdString(games::PgnCodec::write(record));
+        openAnalysisButton_->setEnabled(true);
+        exportPgnButton_->setEnabled(true);
+    } else {
+        statusLabel_->setText(QStringLiteral("The match ended, but its game record could not be reconstructed."));
+    }
+
     statusLabel_->setText(QStringLiteral("%1  ·  %2  ·  %3 moves")
         .arg(outcome, ending).arg(result.moves.size()));
     renderBoard(result.finalFen);
     refreshClocks();
+}
+
+void MatchSessionWidget::openFinishedGameInAnalysis()
+{
+    if (!finishedPgn_.isEmpty())
+        emit openGameRequested(finishedPgn_);
+}
+
+void MatchSessionWidget::exportFinishedGame()
+{
+    if (finishedPgn_.isEmpty())
+        return;
+    const QString path = QFileDialog::getSaveFileName(
+        this, QStringLiteral("Export match PGN"), QStringLiteral("engine-match.pgn"),
+        QStringLiteral("PGN files (*.pgn);;All files (*)"));
+    if (path.isEmpty())
+        return;
+    QFile file(path);
+    const QByteArray bytes = finishedPgn_.toUtf8();
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)
+        || file.write(bytes) != bytes.size()) {
+        QMessageBox::warning(this, QStringLiteral("Export PGN"),
+                             QStringLiteral("The match PGN could not be written."));
+        return;
+    }
+    statusLabel_->setText(QStringLiteral("Match PGN exported."));
 }
 
 void MatchSessionWidget::handleError(const QString& message)
