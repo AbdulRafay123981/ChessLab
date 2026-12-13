@@ -37,6 +37,7 @@ void testProfileRoundTrip()
     hash.maximum = 9007199254740993LL;
     profile.discoveredOptions.push_back(hash);
     profile.configuredOptions.insert(QStringLiteral("Hash"), QStringLiteral("128"));
+    profile.metadataDetected = true;
 
     {
         chesslab::engines::EngineRegistry registry;
@@ -58,6 +59,8 @@ void testProfileRoundTrip()
         require(loaded->configuredOptions.value(QStringLiteral("Hash"))
                     == QStringLiteral("128"),
                 "configured option values survive reload");
+        require(loaded->metadataDetected,
+                "metadata detection state survives reload");
     }
 }
 
@@ -82,6 +85,8 @@ void testLegacyProfileCompatibility()
     require(loaded->discoveredOptions.isEmpty()
                 && loaded->configuredOptions.isEmpty(),
             "legacy profiles default to no discovered or configured options");
+    require(!loaded->metadataDetected,
+            "legacy profiles default to metadata not yet detected");
 }
 
 } // namespace
