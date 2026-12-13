@@ -410,6 +410,7 @@ AnalysisSessionWidget::AnalysisSessionWidget(engines::EngineRegistry* registry, 
     statusLabel_=new QLabel(QStringLiteral("Load a position and choose an engine to begin."),this);
     statusLabel_->setWordWrap(true);
     statusLabel_->setObjectName(QStringLiteral("analysisStatus"));
+    outputLayout->addWidget(statusLabel_);
 
     // Keep engine controls and live engine output together in one focused panel.
     auto* workspaceTabs = new QTabWidget(side);
