@@ -19,6 +19,7 @@ class QListWidget;
 class QSpinBox;
 class QComboBox;
 class QTableWidget;
+class QString;
 
 namespace chesslab::ui {
 
@@ -30,6 +31,7 @@ class AnalysisSessionWidget final : public QWidget {
 public:
     explicit AnalysisSessionWidget(engines::EngineRegistry* registry, QWidget* parent = nullptr);
     ~AnalysisSessionWidget() override;
+    [[nodiscard]] bool loadPgnFile(const QString& path);
 
 private:
     void showEvent(QShowEvent* event) override;
