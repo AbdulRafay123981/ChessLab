@@ -81,9 +81,9 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
 {
     setMinimumSize(900, 620);
     setStyleSheet(workspaceStyleSheet() + QStringLiteral(R"(
-        QPushButton#startButton { background:#263342; border-color:#465364; color:#e6eaf0; }
+        QPushButton#startButton { background:#25282D; border-color:#3A3F47; color:#E8E6E1; }
         QPushButton#startButton:hover { background:#303d4d; }
-        QPushButton#stopButton { background:#202a36; border-color:#394454; color:#c9d1d9; }
+        QPushButton#stopButton { background:#25282D; border-color:#3A3F47; color:#E8E6E1; }
         QPushButton#stopButton:hover { background:#2a3645; }
     )"));
 
@@ -105,9 +105,9 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
         auto* dot = new QLabel(side==QStringLiteral("WHITE") ? QStringLiteral("●") : QStringLiteral("○"),frame);
         dot->setStyleSheet(side==QStringLiteral("WHITE")
             ? QStringLiteral("color:#e6edf3;font-size:11pt;")
-            : QStringLiteral("color:#c9d1d9;font-size:13pt;"));
+            : QStringLiteral("color:#E8E6E1;font-size:13pt;"));
         nameLabel = new QLabel(side+QStringLiteral("  ·  Engine not selected"),frame);
-        nameLabel->setStyleSheet(QStringLiteral("color:#c9d1d9;font-weight:600;"));
+        nameLabel->setStyleSheet(QStringLiteral("color:#E8E6E1;font-weight:600;"));
         clockLabel = new QLabel(QStringLiteral("--:--.---"),frame);
         clockLabel->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
         clockLabel->setStyleSheet(QStringLiteral("color:#e6edf3;font-size:17pt;font-weight:700;font-family:'Consolas','Cascadia Mono',monospace;"));
@@ -131,7 +131,7 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     setupLayout->setContentsMargins(10,13,10,9); setupLayout->setSpacing(7);
     auto addEngineRow=[this,setupLayout,setup](const QString& side,QComboBox*& box) {
         auto* label=new QLabel(side,setup); label->setFixedWidth(68);
-        label->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:400;"));
+        label->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;font-weight:400;"));
         box=new QComboBox(setup); box->setFixedHeight(34);
         auto* row=new QHBoxLayout; row->setSpacing(6);
         row->addWidget(label); row->addWidget(box,1);
@@ -149,7 +149,7 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     auto* timeRow=new QHBoxLayout;
     timeRow->setSpacing(6);
     auto* timeLabel=new QLabel(QStringLiteral("TIME"),setup); timeLabel->setFixedWidth(68);
-    timeLabel->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:400;"));
+    timeLabel->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;font-weight:400;"));
     timeControlBox_=new QComboBox(setup);
     timeControlBox_->addItems({QStringLiteral("Bullet  ·  1+0"),QStringLiteral("Bullet  ·  2+1"),
         QStringLiteral("Blitz   ·  3+0"),QStringLiteral("Blitz   ·  3+2"),QStringLiteral("Blitz   ·  5+0"),
@@ -164,7 +164,7 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     variantRow->setSpacing(6);
     auto* variantLabel = new QLabel(QStringLiteral("VARIANT"), setup);
     variantLabel->setFixedWidth(68);
-    variantLabel->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:400;"));
+    variantLabel->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;font-weight:400;"));
     variantBox_ = new QComboBox(setup);
     variantBox_->addItem(QStringLiteral("Standard Chess"),
                          static_cast<int>(chess::Variant::Standard));
@@ -179,7 +179,7 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     chess960Row->setSpacing(6);
     chess960IndexLabel_ = new QLabel(QStringLiteral("960 INDEX"), setup);
     chess960IndexLabel_->setFixedWidth(68);
-    chess960IndexLabel_->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:400;"));
+    chess960IndexLabel_->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;font-weight:400;"));
     chess960IndexBox_ = new QSpinBox(setup);
     chess960IndexBox_->setRange(0, 959);
     chess960IndexBox_->setValue(518);
@@ -204,9 +204,9 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
     auto addTelemetry=[telemetry,telemetryLayout](const QString& side,QLabel*& info) {
         auto* row=new QHBoxLayout;
         auto* label=new QLabel(side,telemetry); label->setFixedWidth(48);
-        label->setStyleSheet(QStringLiteral("color:#8b949e;font-size:8pt;font-weight:700;"));
+        label->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:8pt;font-weight:700;"));
         info=new QLabel(QStringLiteral("Waiting for match"),telemetry); info->setWordWrap(true);
-        info->setMinimumHeight(24); info->setStyleSheet(QStringLiteral("color:#c9d1d9;font-size:8pt;"));
+        info->setMinimumHeight(24); info->setStyleSheet(QStringLiteral("color:#E8E6E1;font-size:8pt;"));
         row->addWidget(label); row->addWidget(info,1); telemetryLayout->addLayout(row);
     };
     addTelemetry(QStringLiteral("WHITE"),whiteInfoLabel_);
@@ -252,7 +252,7 @@ MatchSessionWidget::MatchSessionWidget(engines::EngineRegistry* registry, QWidge
 
     statusLabel_=new QLabel(QStringLiteral("Choose an engine for each side, then start a match."),this);
     statusLabel_->setWordWrap(false); statusLabel_->setFixedHeight(32);
-    statusLabel_->setStyleSheet(QStringLiteral("color:#c9d1d9;background:#161b22;border:1px solid #30363d;border-radius:5px;padding:4px 10px;"));
+    statusLabel_->setStyleSheet(QStringLiteral("color:#E8E6E1;background:#161b22;border:1px solid #30363d;border-radius:5px;padding:4px 10px;"));
     root->addWidget(statusLabel_);
 
     renderBoard("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
@@ -657,11 +657,11 @@ void MatchSessionWidget::updatePlayerStrips(match::Side activeSide)
     blackPlayerStrip_->setStyleSheet(activeSide == match::Side::Black ? activeStyle : idleStyle);
     whiteClockLabel_->setStyleSheet(QStringLiteral(
         "color:%1; font-size:%2pt; font-weight:700; font-family:'Consolas','Cascadia Mono',monospace;")
-        .arg(activeSide == match::Side::White ? QStringLiteral("#f0fff4") : QStringLiteral("#8b949e"))
+        .arg(activeSide == match::Side::White ? QStringLiteral("#E8E6E1") : QStringLiteral("#A6A29A"))
         .arg(activeSide == match::Side::White ? 18 : 15));
     blackClockLabel_->setStyleSheet(QStringLiteral(
         "color:%1; font-size:%2pt; font-weight:700; font-family:'Consolas','Cascadia Mono',monospace;")
-        .arg(activeSide == match::Side::Black ? QStringLiteral("#f0fff4") : QStringLiteral("#8b949e"))
+        .arg(activeSide == match::Side::Black ? QStringLiteral("#E8E6E1") : QStringLiteral("#A6A29A"))
         .arg(activeSide == match::Side::Black ? 18 : 15));
 }
 

@@ -37,16 +37,16 @@ EngineLibraryWidget::EngineLibraryWidget(engines::EngineRegistry* registry, QWid
     root->setContentsMargins(28, 24, 28, 24);
     root->setSpacing(14);
     auto* heading = new QLabel(QStringLiteral("Engines"), this);
-    heading->setStyleSheet(QStringLiteral("font-size:22pt;font-weight:700;color:#e6eaf0;"));
+    heading->setStyleSheet(QStringLiteral("font-size:22pt;font-weight:700;color:#E8E6E1;"));
     auto* description = new QLabel(
         QStringLiteral("Import UCI-compatible engines once. ChessLab will identify each engine and discover its available configuration options. Your library is shared by Analysis and Engine Match."), this);
     description->setWordWrap(true);
-    description->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:10pt;"));
+    description->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:10pt;"));
     list_ = new QListWidget(this);
-    list_->setStyleSheet(QStringLiteral("QListWidget{background:#141b24;border:1px solid #303946;border-radius:8px;padding:8px;} QListWidget::item{padding:12px;color:#e6eaf0;border-bottom:1px solid #303946;}"));
+    list_->setStyleSheet(QStringLiteral("QListWidget{background:#1E2024;border:1px solid #2E3238;border-radius:8px;padding:8px;} QListWidget::item{padding:12px;color:#E8E6E1;border-bottom:1px solid #2E3238;}"));
     statusLabel_ = new QLabel(QStringLiteral(""), this);
     statusLabel_->setWordWrap(true);
-    statusLabel_->setStyleSheet(QStringLiteral("color:#9aa4b2;font-size:9pt;"));
+    statusLabel_->setStyleSheet(QStringLiteral("color:#A6A29A;font-size:9pt;"));
     auto* actions = new QHBoxLayout;
     auto* add = new QPushButton(QStringLiteral("Import engine"), this);
     add->setObjectName(QStringLiteral("importEngineButton"));
