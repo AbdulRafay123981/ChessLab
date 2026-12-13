@@ -16,6 +16,7 @@
 #include <QVBoxLayout>
 
 #include <string_view>
+#include <vector>
 
 namespace chesslab::ui {
 
