@@ -12,8 +12,8 @@ namespace chesslab::ui {
 class WorkspaceLayout final : public QWidget {
 public:
     static constexpr int MinimumBoardColumnWidth = 480;
-    static constexpr int MinimumSidebarWidth = 560;
-    static constexpr int MaximumSidebarWidth = 600;
+    static constexpr int MinimumSidebarWidth = 500;
+    static constexpr int MaximumSidebarWidth = 540;
     static constexpr int BoardColumnRightInset = 16;
     static constexpr int BoardColumnSpacing = 8;
     static constexpr int SidebarSpacing = 12;
