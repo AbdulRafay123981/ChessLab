@@ -73,7 +73,7 @@ void EngineLibraryWidget::refresh()
             ? QStringLiteral("%1 options").arg(profile.discoveredOptions.size())
             : QStringLiteral("Options not yet detected");
         auto* item = new QListWidgetItem(
-            QStringLiteral("%1  ·  %2\\n%3\\n%4")
+            QStringLiteral("%1  ·  %2\n%3\n%4")
                 .arg(profile.name)
                 .arg(optionSummary)
                 .arg(metadata)
