@@ -719,6 +719,7 @@ void MatchSessionWidget::handleMatchFinished(const match::MatchResult& result)
     }
 
     finishedPgn_.clear();
+    QString recordWarning;
     games::GameRecord record(matchVariant_, matchStartingFen_);
     record.setTag("Event", "ChessLab Engine Match");
     record.setTag("White", whiteEngineName_.toStdString());
@@ -746,11 +747,11 @@ void MatchSessionWidget::handleMatchFinished(const match::MatchResult& result)
         exportPgnButton_->setEnabled(true);
         saveLibraryButton_->setEnabled(true);
     } else {
-        statusLabel_->setText(QStringLiteral("The match ended, but its game record could not be reconstructed."));
+        recordWarning = QStringLiteral("  ·  PGN record unavailable");
     }
 
-    statusLabel_->setText(QStringLiteral("%1  ·  %2  ·  %3 moves")
-        .arg(outcome, ending).arg(result.moves.size()));
+    statusLabel_->setText(QStringLiteral("%1  ·  %2  ·  %3 moves%4")
+        .arg(outcome, ending).arg(result.moves.size()).arg(recordWarning));
     renderBoard(result.finalFen);
     refreshClocks();
 }
