@@ -33,6 +33,7 @@ private:
     void clearFilters();
 
     QListWidget* gamesList_ = nullptr;
+    QLabel* emptyStateLabel_ = nullptr;
     QPushButton* openButton_ = nullptr;
     QPushButton* deleteButton_ = nullptr;
     QLineEdit* playerSearch_ = nullptr;
