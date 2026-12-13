@@ -3,19 +3,49 @@
 #include <QCoreApplication>
 #include <QEventLoop>
 #include <QTimer>
-#include <QThread>
 
 #include <cstdlib>
 #include <iostream>
+#include <string>
+
+namespace {
+
+bool waitFor(QEventLoop& loop, QTimer& timeout, int timeoutMs = 3000)
+{
+    timeout.start(timeoutMs);
+    loop.exec();
+    timeout.stop();
+    return timeout.isActive();
+}
+
+} // namespace
 
 int main(int argc, char* argv[])
 {
     QCoreApplication application(argc, argv);
     const auto arguments = application.arguments();
 
-    // Child mode: deliberately behave like a broken engine that never answers "uci".
+    // Child modes let this test executable act as deterministic fake engines.
     if (arguments.size() == 2 && arguments[1] == QStringLiteral("--silent-engine")) {
         QThread::sleep(5);
+        return EXIT_SUCCESS;
+    }
+    if (arguments.size() == 2 && arguments[1] == QStringLiteral("--crash-engine")) {
+        return 7;
+    }
+    if (arguments.size() == 2 && arguments[1] == QStringLiteral("--fake-uci-engine")) {
+        std::string line;
+        while (std::getline(std::cin, line)) {
+            if (line == "uci") {
+                std::cout << "id name ChessLab Test Engine\nuciok\n" << std::flush;
+            } else if (line == "go infinite") {
+                // Remain in search until the parent sends stop.
+            } else if (line == "stop") {
+                std::cout << "bestmove e2e4\n" << std::flush;
+            } else if (line == "quit") {
+                return EXIT_SUCCESS;
+            }
+        }
         return EXIT_SUCCESS;
     }
 
@@ -38,47 +68,77 @@ int main(int argc, char* argv[])
                      });
     QObject::connect(&engine, &chesslab::uci::EngineProcess::processFinished,
                      &loop, &QEventLoop::quit);
-    QObject::connect(&safetyTimeout, &QTimer::timeout,
-                     &loop, &QEventLoop::quit);
 
     engine.start(QCoreApplication::applicationFilePath(),
                  {QStringLiteral("--silent-engine")});
-    safetyTimeout.start(3'000);
+    safetyTimeout.start(3000);
     loop.exec();
+    safetyTimeout.stop();
 
-    if (!handshakeTimedOut) {
-        std::cerr << "FAILED: silent engine did not trigger the handshake timeout.\n";
+    if (!handshakeTimedOut || engine.isRunning()) {
+        std::cerr << "FAILED: silent engine handshake timeout/termination.\n";
         return EXIT_FAILURE;
     }
-    if (engine.isRunning()) {
-        std::cerr << "FAILED: timed-out engine process was not terminated.\n";
-        return EXIT_FAILURE;
-    }
-
     std::cout << "UCI handshake timeout test passed.\n";
 
-    // Start another silent child and verify shutdown escalates asynchronously.
+    // Verify that an unsolicited child-process exit is surfaced.
+    bool unexpectedExitObserved = false;
+    QObject::connect(&engine, &chesslab::uci::EngineProcess::processFinished,
+                     &loop, [&](int exitCode, QProcess::ExitStatus status) {
+                         unexpectedExitObserved = exitCode == 7
+                             && status == QProcess::NormalExit;
+                         loop.quit();
+                     });
+    engine.setHandshakeTimeout(0);
+    engine.start(QCoreApplication::applicationFilePath(),
+                 {QStringLiteral("--crash-engine")});
+    safetyTimeout.start(3000);
+    loop.exec();
+    safetyTimeout.stop();
+
+    if (!unexpectedExitObserved) {
+        std::cerr << "FAILED: unexpected engine exit was not reported.\n";
+        return EXIT_FAILURE;
+    }
+    std::cout << "Unexpected engine exit test passed.\n";
+
+    // Start a responsive fake UCI engine, begin an infinite search, and shut
+    // it down. The fake engine only exits after it receives stop and quit.
+    bool handshakeCompleted = false;
+    bool bestMoveReceived = false;
     bool shutdownCompleted = false;
+    QObject::connect(&engine, &chesslab::uci::EngineProcess::uciHandshakeCompleted,
+                     &loop, [&] {
+                         handshakeCompleted = true;
+                         chesslab::uci::GoLimits limits;
+                         limits.infinite = true;
+                         engine.go(limits);
+                         QTimer::singleShot(50, &engine, [&engine] {
+                             engine.shutdown(500, 100);
+                         });
+                     });
+    QObject::connect(&engine, &chesslab::uci::EngineProcess::bestMoveReceived,
+                     &loop, [&](const chesslab::uci::BestMove&) {
+                         bestMoveReceived = true;
+                     });
     QObject::connect(&engine, &chesslab::uci::EngineProcess::shutdownCompleted,
                      &loop, [&] {
                          shutdownCompleted = true;
                          loop.quit();
                      });
-    engine.setHandshakeTimeout(0);
+
     engine.start(QCoreApplication::applicationFilePath(),
-                 {QStringLiteral("--silent-engine")});
-    QTimer::singleShot(100, &engine, [&engine] {
-        engine.shutdown(50, 100);
-    });
-    safetyTimeout.start(3'000);
+                 {QStringLiteral("--fake-uci-engine")});
+    safetyTimeout.start(3000);
     loop.exec();
     safetyTimeout.stop();
 
-    if (!shutdownCompleted || engine.isRunning()) {
-        std::cerr << "FAILED: asynchronous shutdown did not complete cleanly.\n";
+    if (!handshakeCompleted || !bestMoveReceived
+        || !shutdownCompleted || engine.isRunning()) {
+        std::cerr << "FAILED: shutdown during active search did not complete cleanly.\n";
         return EXIT_FAILURE;
     }
+    std::cout << "Active-search shutdown test passed.\n";
 
-    std::cout << "Asynchronous UCI shutdown test passed.\n";
     return EXIT_SUCCESS;
 }
