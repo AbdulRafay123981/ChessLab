@@ -1,24 +1,47 @@
 #include "chesslab/ui/database_widget.hpp"
 #include "chesslab/games/pgn_codec.hpp"
 
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDate>
+#include <QDateEdit>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QStandardPaths>
 #include <QSaveFile>
 #include <QVBoxLayout>
 
+#include <map>
 #include <string_view>
 #include <vector>
 
 namespace chesslab::ui {
+namespace {
+
+constexpr int WhiteRole = Qt::UserRole + 2;
+constexpr int BlackRole = Qt::UserRole + 3;
+constexpr int EventRole = Qt::UserRole + 4;
+constexpr int DateRole = Qt::UserRole + 5;
+constexpr int ResultRole = Qt::UserRole + 6;
+constexpr int VariantRole = Qt::UserRole + 7;
+
+QString tagValue(const std::map<std::string, std::string>& tags, const char* name)
+{
+    const auto it = tags.find(name);
+    return it == tags.end() ? QString() : QString::fromStdString(it->second);
+}
+
+} // namespace
 
 DatabaseWidget::DatabaseWidget(QWidget* parent)
     : QWidget(parent)
@@ -35,6 +58,11 @@ DatabaseWidget::DatabaseWidget(QWidget* parent)
             border-radius:6px; padding:5px; }
         QListWidget::item { padding:10px 8px; border-bottom:1px solid #263342; }
         QListWidget::item:selected { background:#2b3b4c; color:#ffffff; }
+        QLineEdit, QComboBox, QDateEdit {
+            background:#111821; color:#e6eaf0; border:1px solid #3a4655;
+            border-radius:5px; padding:6px;
+        }
+        QCheckBox { color:#cbd3dd; spacing:6px; }
     )"));
 
     auto* root = new QVBoxLayout(this);
@@ -70,6 +98,63 @@ DatabaseWidget::DatabaseWidget(QWidget* parent)
     toolbar->addWidget(refreshButton);
     layout->addLayout(toolbar);
 
+    auto* filters = new QGridLayout;
+    filters->setHorizontalSpacing(10);
+    filters->setVerticalSpacing(8);
+
+    playerSearch_ = new QLineEdit(card);
+    playerSearch_->setPlaceholderText(QStringLiteral("Search either player"));
+    eventSearch_ = new QLineEdit(card);
+    eventSearch_->setPlaceholderText(QStringLiteral("Search event name"));
+
+    resultFilter_ = new QComboBox(card);
+    resultFilter_->addItem(QStringLiteral("Any result"), QString());
+    resultFilter_->addItem(QStringLiteral("White won"), QStringLiteral("1-0"));
+    resultFilter_->addItem(QStringLiteral("Black won"), QStringLiteral("0-1"));
+    resultFilter_->addItem(QStringLiteral("Draw"), QStringLiteral("1/2-1/2"));
+    resultFilter_->addItem(QStringLiteral("Unfinished (*)"), QStringLiteral("*"));
+
+    variantFilter_ = new QComboBox(card);
+    variantFilter_->addItem(QStringLiteral("Any variant"), QString());
+    variantFilter_->addItem(QStringLiteral("Standard"), QStringLiteral("Standard"));
+    variantFilter_->addItem(QStringLiteral("Chess960"), QStringLiteral("Chess960"));
+
+    fromDateEnabled_ = new QCheckBox(QStringLiteral("From"), card);
+    fromDate_ = new QDateEdit(QDate::currentDate(), card);
+    fromDate_->setCalendarPopup(true);
+    fromDate_->setDisplayFormat(QStringLiteral("yyyy.MM.dd"));
+    fromDate_->setEnabled(false);
+
+    toDateEnabled_ = new QCheckBox(QStringLiteral("To"), card);
+    toDate_ = new QDateEdit(QDate::currentDate(), card);
+    toDate_->setCalendarPopup(true);
+    toDate_->setDisplayFormat(QStringLiteral("yyyy.MM.dd"));
+    toDate_->setEnabled(false);
+
+    filters->addWidget(new QLabel(QStringLiteral("Player"), card), 0, 0);
+    filters->addWidget(playerSearch_, 0, 1);
+    filters->addWidget(new QLabel(QStringLiteral("Event"), card), 0, 2);
+    filters->addWidget(eventSearch_, 0, 3);
+    filters->addWidget(new QLabel(QStringLiteral("Result"), card), 1, 0);
+    filters->addWidget(resultFilter_, 1, 1);
+    filters->addWidget(new QLabel(QStringLiteral("Variant"), card), 1, 2);
+    filters->addWidget(variantFilter_, 1, 3);
+    filters->addWidget(fromDateEnabled_, 2, 0);
+    filters->addWidget(fromDate_, 2, 1);
+    filters->addWidget(toDateEnabled_, 2, 2);
+    filters->addWidget(toDate_, 2, 3);
+
+    auto* filterFooter = new QHBoxLayout;
+    countLabel_ = new QLabel(card);
+    countLabel_->setStyleSheet(QStringLiteral("color:#9aa4b2;"));
+    auto* clearButton = new QPushButton(QStringLiteral("Clear filters"), card);
+    filterFooter->addWidget(countLabel_);
+    filterFooter->addStretch(1);
+    filterFooter->addWidget(clearButton);
+
+    layout->addLayout(filters);
+    layout->addLayout(filterFooter);
+
     gamesList_ = new QListWidget(card);
     gamesList_->setMinimumHeight(360);
     layout->addWidget(gamesList_, 1);
@@ -79,6 +164,7 @@ DatabaseWidget::DatabaseWidget(QWidget* parent)
     connect(openButton_, &QPushButton::clicked, this, &DatabaseWidget::openSelected);
     connect(deleteButton_, &QPushButton::clicked, this, &DatabaseWidget::deleteSelected);
     connect(refreshButton, &QPushButton::clicked, this, &DatabaseWidget::refreshGames);
+    connect(clearButton, &QPushButton::clicked, this, &DatabaseWidget::clearFilters);
     connect(gamesList_, &QListWidget::itemDoubleClicked,
             this, [this] { openSelected(); });
     connect(gamesList_, &QListWidget::currentRowChanged, this, [this](int row) {
@@ -86,6 +172,27 @@ DatabaseWidget::DatabaseWidget(QWidget* parent)
         openButton_->setEnabled(selected);
         deleteButton_->setEnabled(selected);
     });
+
+    connect(playerSearch_, &QLineEdit::textChanged,
+            this, &DatabaseWidget::filterGames);
+    connect(eventSearch_, &QLineEdit::textChanged,
+            this, &DatabaseWidget::filterGames);
+    connect(resultFilter_, &QComboBox::currentIndexChanged,
+            this, &DatabaseWidget::filterGames);
+    connect(variantFilter_, &QComboBox::currentIndexChanged,
+            this, &DatabaseWidget::filterGames);
+    connect(fromDateEnabled_, &QCheckBox::toggled, this, [this](bool enabled) {
+        fromDate_->setEnabled(enabled);
+        filterGames();
+    });
+    connect(toDateEnabled_, &QCheckBox::toggled, this, [this](bool enabled) {
+        toDate_->setEnabled(enabled);
+        filterGames();
+    });
+    connect(fromDate_, &QDateEdit::dateChanged,
+            this, &DatabaseWidget::filterGames);
+    connect(toDate_, &QDateEdit::dateChanged,
+            this, &DatabaseWidget::filterGames);
 
     refreshGames();
 }
@@ -307,28 +414,114 @@ void DatabaseWidget::refreshGames()
         for (std::size_t i = 0; i < collection.records.size(); ++i) {
             const auto& record = *collection.records[i];
             const auto& tags = record.tags();
-            const auto tag = [&tags](const char* name) {
-                const auto it = tags.find(name);
-                return it == tags.end() ? QString() : QString::fromStdString(it->second);
-            };
-            const QString white = tag("White").isEmpty() ? QStringLiteral("White") : tag("White");
-            const QString black = tag("Black").isEmpty() ? QStringLiteral("Black") : tag("Black");
+            const QString white = tagValue(tags, "White");
+            const QString black = tagValue(tags, "Black");
+            const QString event = tagValue(tags, "Event");
+            const QString date = tagValue(tags, "Date");
+            const QString result = QString::fromStdString(record.result());
+            const QString variant = record.variant() == chess::Variant::Chess960
+                ? QStringLiteral("Chess960") : QStringLiteral("Standard");
+
+            const QString whiteName = white.isEmpty() ? QStringLiteral("White") : white;
+            const QString blackName = black.isEmpty() ? QStringLiteral("Black") : black;
             QString description = QStringLiteral("%1  ·  %2 vs %3")
-                .arg(fileInfo.fileName(), white, black);
-            if (!tag("Event").isEmpty())
-                description += QStringLiteral("  ·  ") + tag("Event");
-            if (!tag("Date").isEmpty())
-                description += QStringLiteral("  ·  ") + tag("Date");
+                .arg(fileInfo.fileName(), whiteName, blackName);
+            if (!event.isEmpty())
+                description += QStringLiteral("  ·  ") + event;
+            if (!date.isEmpty())
+                description += QStringLiteral("  ·  ") + date;
             description += QStringLiteral("  ·  %1  ·  %2 plies")
-                .arg(QString::fromStdString(record.result()))
+                .arg(result)
                 .arg(record.mainline().size());
+
             auto* item = new QListWidgetItem(description, gamesList_);
             item->setData(Qt::UserRole, fileInfo.absoluteFilePath());
             item->setData(Qt::UserRole + 1, static_cast<int>(i));
+            item->setData(WhiteRole, white);
+            item->setData(BlackRole, black);
+            item->setData(EventRole, event);
+            item->setData(DateRole, date);
+            item->setData(ResultRole, result);
+            item->setData(VariantRole, variant);
             item->setToolTip(fileInfo.absoluteFilePath());
         }
     }
     openButton_->setEnabled(false);
     deleteButton_->setEnabled(false);
+    filterGames();
 }
+
+void DatabaseWidget::filterGames()
+{
+    const QString player = playerSearch_->text().trimmed();
+    const QString event = eventSearch_->text().trimmed();
+    const QString result = resultFilter_->currentData().toString();
+    const QString variant = variantFilter_->currentData().toString();
+    const bool hasFrom = fromDateEnabled_->isChecked();
+    const bool hasTo = toDateEnabled_->isChecked();
+    const QDate from = fromDate_->date();
+    const QDate to = toDate_->date();
+
+    if (hasFrom && hasTo && from > to) {
+        for (int i = 0; i < gamesList_->count(); ++i)
+            gamesList_->item(i)->setHidden(true);
+        gamesList_->setCurrentRow(-1);
+        countLabel_->setText(QStringLiteral("Invalid date range: From must not be after To."));
+        return;
+    }
+
+    int visible = 0;
+    const int total = gamesList_->count();
+    for (int i = 0; i < total; ++i) {
+        auto* item = gamesList_->item(i);
+        const bool validGame = item->data(Qt::UserRole + 1).toInt() >= 0;
+        const QString white = item->data(WhiteRole).toString();
+        const QString black = item->data(BlackRole).toString();
+        const QString itemEvent = item->data(EventRole).toString();
+        const QString itemResult = item->data(ResultRole).toString();
+        const QString itemVariant = item->data(VariantRole).toString();
+        const bool filtersActive = !player.isEmpty() || !event.isEmpty()
+            || !result.isEmpty() || !variant.isEmpty() || hasFrom || hasTo;
+        bool matches = !validGame
+            ? !filtersActive
+            : (player.isEmpty()
+                || white.contains(player, Qt::CaseInsensitive)
+                || black.contains(player, Qt::CaseInsensitive))
+                && (event.isEmpty()
+                    || itemEvent.contains(event, Qt::CaseInsensitive))
+                && (result.isEmpty() || itemResult == result)
+                && (variant.isEmpty() || itemVariant == variant);
+
+        if (matches && validGame && (hasFrom || hasTo)) {
+            const QDate gameDate = QDate::fromString(
+                item->data(DateRole).toString(), QStringLiteral("yyyy.MM.dd"));
+            // Unknown or partial PGN dates cannot be placed inside a date range.
+            matches = gameDate.isValid()
+                && (!hasFrom || gameDate >= from)
+                && (!hasTo || gameDate <= to);
+        }
+
+        item->setHidden(!matches);
+        if (matches)
+            ++visible;
+    }
+
+    if (gamesList_->currentItem() && gamesList_->currentItem()->isHidden())
+        gamesList_->setCurrentRow(-1);
+    countLabel_->setText(QStringLiteral("Showing %1 of %2 entries").arg(visible).arg(total));
+}
+
+void DatabaseWidget::clearFilters()
+{
+    playerSearch_->clear();
+    eventSearch_->clear();
+    resultFilter_->setCurrentIndex(0);
+    variantFilter_->setCurrentIndex(0);
+    fromDateEnabled_->setChecked(false);
+    toDateEnabled_->setChecked(false);
+    fromDate_->setDate(QDate::currentDate());
+    toDate_->setDate(QDate::currentDate());
+    filterGames();
+}
+
 } // namespace chesslab::ui
